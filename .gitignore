@@ -13,3 +13,10 @@
 !/studio.css
 !/clips/
 !/clips/*.webm
+!/Cargo.toml
+!/Cargo.lock
+!/src/
+!/src/*.rs
+!/.github/
+!/.github/workflows/
+!/.github/workflows/rust.yml

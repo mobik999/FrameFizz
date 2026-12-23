@@ -1,6 +1,20 @@
 # FrameFizz
 
-Локальная браузерная видеостудия и CLI. Node.js 22+; для запуска не нужны npm-зависимости. Генерация выполняется только облачным сервисом.
+Локальная видеостудия с сервером и CLI на Rust. Интерфейс открывается в браузере. Генерация выполняется только облачным сервисом.
+
+## Rust
+
+Нужен стабильный Rust с Cargo (на Windows — MSVC с Build Tools либо GNU с MinGW). Запускайте из корня репозитория: сервер читает интерфейс и папку `clips` из текущего каталога.
+
+```sh
+cargo test --locked
+cargo run --locked -- templates
+cargo run --locked -- serve 8791
+```
+
+Откройте http://127.0.0.1:8791/. Для остальных команд ниже замените `node cli.js` на `cargo run --locked --`. Сборка `cargo build --release --locked` создаёт `target/release/framefizz.exe` на Windows. Node.js для запуска Rust-версии не требуется.
+
+## Резервный запуск на Node.js 22+
 
 ```sh
 git clone https://github.com/mobik999/FrameFizz.git
