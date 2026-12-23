@@ -1,20 +1,7 @@
-mod server;
+use framefizz::{BASE, Result, reels, server, valid_job};
 use reqwest::Client;
 use serde_json::{Value as V, json};
 use std::{env, time::Duration};
-type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
-const BASE: &str = "https://plusvibeapi.ru";
-fn reels() -> Vec<V> {
-    let js = include_str!("../reels.js");
-    serde_json::from_str(&js[js.find('[').unwrap()..=js.rfind(']').unwrap()])
-        .expect("Некорректные шаблоны")
-}
-fn valid_job(id: &str) -> bool {
-    !id.is_empty()
-        && id
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-}
 async fn api(client: &Client, path: &str, body: Option<V>) -> Result<V> {
     let url = format!("{BASE}{path}");
     let mut req = match body {
