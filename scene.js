@@ -1,112 +1,243 @@
 (()=>{
 'use strict';
-const scene=el('details');scene.id='scene';$('tools').before(scene);
+const scene=el('section');scene.id='scene';$('library').prepend(scene);
 const row=(...children)=>{const n=el('div');n.className='row';n.append(...children);return n};
 const videos=()=>assets.filter(a=>a.kind==='video');
 const photos=()=>assets.filter(a=>a.kind==='image');
-const recipes=new Map(), favorites=new Set(), looks=[];
-let current=null,hero=null;
-const ideas=[
- ['Танцующие коты','Юмор','Два рыжих кота в спортивных куртках на крыше в лучах заката. На первый бас синхронно делают два шага вбок, один сбивается, косится на второго и мгновенно догоняет ритм. Общий план на уровне лап, финальная поза совпадает с начальной.'],
- ['Гигант в городе','Фантастика','В стекле высотки отражается огромный глаз. Камера отъезжает между домами: добродушный гигант наклонился, чтобы рассмотреть крошечный трамвай. Он машет пальцем, трамвай отвечает звонком. Вечернее солнце, реалистичный масштаб.'],
- ['Шампанское и салют','Праздник','Крупный план бутылки шампанского на фоне ночной набережной. В момент удара о борт яхты бутылка разбивается, золотые брызги замирают в замедлении. Фокус переходит за капли: над водой одновременно раскрываются золотые фейерверки.'],
- ['Поющие собаки','Юмор','Три корги у винтажного микрофона. Два по очереди пропевают короткие высокие ноты, самый маленький неожиданно отвечает глубоким басом. Остальные поворачиваются к нему. Тёплый сценический свет, движение пасти точно в такт.'],
- ['Город в чашке','Фантастика','Макросъёмка капучино. Из молочной пенки вырастает миниатюрный белый город. По ободку едет жёлтое такси, ложка делает один оборот и снова превращает город в пенку. Мягкое утреннее солнце.'],
- ['Свеча исполняет мечту','Праздник','Одна горящая свеча на маленьком торте. Пламя гаснет, дым превращается в стаю золотых бабочек. Камера следует за одной из них к окну, за которым загорается весь город.'],
- ['Хомяк за пультом','Юмор','Вид со сцены на огромную танцующую толпу. Камера облетает диджейский пульт и открывает крошечного хомяка в наушниках. Он двумя лапами нажимает кнопку, на басе взлетают конфетти.'],
- ['Океан за дверью','Фантастика','В обычной квартире приоткрывается дверь, за порогом плывёт огромный кит. Голубые блики скользят по стенам, вода не пересекает порог. Плавное приближение, кит подмигивает, дверь тихо закрывается.'],
- ['Сюрприз в коробке','Праздник','На столе дрожит маленькая подарочная коробка. Красная лента сама развязывается, крышка приподнимается, изнутри вылетает целое небо воздушных шаров. Камера взмывает вместе с ними.'],
- ['Ледяной лимонад','Реклама','Ломтик лайма падает в прозрачный куб льда. По нему расходятся трещинки, и в вихре холодных капель появляется банка лимонада. Контровой свет, кислотно-зелёный фон, последнюю секунду продукт неподвижен по центру.'],
- ...Object.entries(templates).map(([title,text])=>[title.split(' · ').pop(),title.startsWith('Реклама')?'Реклама':title.startsWith('Комедия')?'Юмор':'Кино',text])
-];
-const style=el('style',`
-.studio .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));gap:12px}
-.studio .shelf button{padding:18px;text-align:left;white-space:normal;display:grid;gap:10px;align-content:start;border-radius:16px;background:radial-gradient(ellipse at 95% -35%,var(--glow),transparent 68%),#202226;border:1px solid #ffffff20}
-.studio .shelf button:is(:hover,:focus-visible){border-color:var(--lime)}
-.shelf b{font-size:18px;color:#fff;line-height:1.2}.shelf span{color:#d1d4db;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.shelf .shelf-action{display:block;color:var(--lime);font-size:13px;line-height:1.3;font-weight:600;letter-spacing:.1px;overflow:visible}
-.studio .row{flex-wrap:wrap}.studio .script{width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;line-height:1.6;min-height:180px;padding:14px;color:white;border-radius:12px}
-`);document.head.append(style);
-const galleryButton=$('templates');galleryButton.textContent='Шаблоны видео';
-const edits=new Map();
-function browse(filter='Все'){
- const body=modal('Что снимем?');
- const grid=el('div');grid.className='shelf';
- const tabs=['Все',...new Set(ideas.map(i=>i[1]))].map(label=>{
-  const b=button(label,()=>browse(label));b.classList.toggle('active',filter===label);b.setAttribute('aria-pressed',String(filter===label));return b;
- });
- body.append(row(...tabs,button('Мои видео',()=>gallery('video'))),el('small','Нажмите на идею — промпт откроется для проверки и правки.'),grid);
- for(const [title,category,text] of ideas){
-  if(filter!=='Все'&&category!==filter)continue;
-  const card=button('',()=>{
-   const panel=modal(title),input=el('textarea');input.className='script';input.rows=8;
-   input.value=edits.get(title)??('Короткий ролик. '+text+' Без надписей и водяных знаков.');
-   const use=button('Вставить в редактор',()=>{
-    const prompt=input.value.trim();if(!prompt)return input.focus();
-    if(draft.texts[0]?.trim()&&draft.texts[0]!==prompt&&!confirm('Заменить текущий текст для видео?'))return;
-    setMode(0);tab(false);write(prompt);$('popup').close();$('promptText').focus();note('Промпт вставлен. Проверьте модель и стоимость перед генерацией.');
-   });use.className='primary';use.disabled=!input.value.trim();
-   input.oninput=()=>{edits.set(title,input.value);use.disabled=!input.value.trim()};
-   panel.append(field('Промпт · можно изменить',input),row(button('Назад',()=>browse(filter)),use));
-   $('popup').scrollTop=0;
-  });
-  card.style.setProperty('--glow',({'Юмор':'#794527','Фантастика':'#43417c','Праздник':'#763b58','Реклама':'#245950'})[category]||'#344764');
-  const action=el('span','Открыть промпт →');action.className='shelf-action';
-  card.append(el('small',category),el('b',title),el('span',text),action);grid.append(card);
- }
- $('popup').scrollTop=0;
-}
+const recipes=new Map(), favorites=new Set(draft.stars||[]), looks=[];
+let current=null;
 function modal(title){const body=el('div');body.className='studio';show(title,body);return body}
 function media(asset){const video=asset.kind==='video';const node=el(video?'video':'img');node.src=asset.url+(video?'#t=0.1':'');if(video){node.controls=true;node.muted=true;node.playsInline=true;node.preload='metadata'}else node.alt=asset.file.name;return node}
 function pick(kind,next){const input=el('input');input.type='file';input.accept=kind+'/*';input.multiple=true;input.onchange=()=>{const offset=assets.length;add([...input.files].filter(f=>f.type.startsWith(kind+'/')));next(assets.slice(offset))};input.click()}
+const sheetPrompt=`Create one photorealistic identity reference sheet based on Image1. Show exactly FIVE views of the SAME subject: ONE large face close-up PLUS FOUR full-body turnaround views. The portrait is additional; it must NOT replace any of the four full-body views.
+LAYOUT: reserve the LEFT THIRD of the image for one large front-facing close-up portrait. Show the entire head, hair and chin with minimal shoulders; the face must fill most of this area with sharp, clearly readable details and a neutral expression. Faithfully preserve Image1's facial geometry, including nose length and shape, eye spacing, jawline, head proportions, skin texture, age, hair and facial hair. Do not elongate the nose, beautify, caricature or blend identities. Keep visible reference accessories unless a change is requested; do not invent facial details hidden in Image1.
+In the RIGHT TWO THIRDS, place exactly four full-body views in one horizontal row, from left to right: FRONT VIEW, LEFT PROFILE, BACK VIEW, RIGHT PROFILE. Each body must be completely visible from the top of the head to the soles of both feet, with clear space between figures and margins above heads and below feet. Use the same relaxed neutral standing pose, arms naturally at the sides and hands visible outside pockets. Align all feet on one baseline and keep identical body scale, proportions, outfit and footwear across the four views.
+Image1 alone defines identity. Additional images supply only explicitly requested clothing, accessories or details, never another person's face or body. Preserve Image1's outfit unless an outfit change is requested, and apply requested changes consistently in all five views. For an animal, include one large face close-up plus front, left, back and right complete-body views in its natural standing posture; preserve species, breed, fur markings and anatomy without humanizing it.
+Use consistent soft studio lighting and a plain neutral gray background. Return ONE image containing all FIVE views of ONE subject, not five different characters or separate files. Keep the portrait large and all four full-body views present. No overlapping figures, cropped heads or feet, extra views, text, labels, watermarks or decorative borders.`;
+const casts=new WeakMap();
+const newRole=n=>({name:n===1?'Главный герой':'Персонаж '+n,look:null});
+let roles=[newRole(1)],pending=null;
+const modelLimit=m=>m?.params?.input_urls?.maxItems??(m?.id==='gpt-image-2:white'?16:m?.fields.input_urls?null:1);
+function clearCastLinks(){
+ for(const id of refDrafts.keys())if(JSON.parse(id)[1]===3)refDrafts.delete(id);
+ if(mode===3)renderRefs();
+}
+function selectVideo(asset){
+ if(!asset||asset.kind!=='video')return;
+ if(asset!==current)clearCastLinks();
+ current=asset;
+ if(!casts.has(asset))casts.set(asset,[newRole(1)]);
+ roles=casts.get(asset);
+ if(mode!==3)setMode(3);
+ if(!$('promptText').value.trim())write('Замени указанных персонажей, сохрани их движения, темп, свет, фон и положение камеры.');
+ preview(asset);renderScene();
+}
 function renderScene(){
- if(current&&!assets.includes(current))current=null;
- if(hero){hero.files=hero.files.filter(a=>assets.includes(a));if(!hero.files.length)hero=null}
- scene.replaceChildren(el('summary','Замена персонажа'+(current || hero ? ' · '+(Number(!!current)+Number(!!hero))+'/2' : '')));
- if(current && mode===3)scene.open=true;
- if(current){scene.append(el('small','Исходное видео'),media(current),el('small',current.file.name))}
- scene.append(button(current?'Сменить видео':'Выбрать видео',()=>gallery('video')));
- if(hero)scene.append(el('small','Главный герой · '+hero.files.length+' фото'),media(hero.files[0]),el('strong',hero.name));
- scene.append(button(hero?'Сменить образ':'Выбрать образ',()=>character(hero?'library':'photo')));
- if(current||hero){scene.append(el('small','Локальный подбор. Для API отдельно заполните ссылки ниже.'),button('Снять выбор',()=>{current=null;hero=null;renderScene()}))}
+ if(current&&!assets.includes(current)){current=null;roles=[newRole(1)]}
+ for(const role of roles)if(role.look&&!assets.includes(role.look))role.look=null;
+ scene.replaceChildren();document.body.classList.toggle('casting',mode===3);
+ if(mode!==3){
+  scene.append(button('Замена персонажа →',()=>{setMode(3);if(selected?.kind==='video')selectVideo(selected);$('library').scrollTop=0}));
+  if(pending)scene.append(button('Вернуться к персонажам',()=>{setMode(3);if(current)preview(current)}));
+  return;
+ }
+ const reset=button('Начать заново',()=>{
+  if(!confirm('Сбросить роли и текст замены? Файлы останутся в библиотеке.'))return;
+  if(current)casts.delete(current);current=null;roles=[newRole(1)];pending=null;write('');preview();
+  for(const id of refDrafts.keys())if(JSON.parse(id)[1]===3)refDrafts.delete(id);
+  renderRefs();renderScene();
+ });
+ const cover=el('div');cover.className='cast-cover';
+ cover.append(button('Видеошаблоны →',()=>{
+  const body=modal('Выберите видео для замены'),grid=el('div');grid.className='grid';body.append(grid);
+  for(const reel of reels){
+   const tile=el('section'),v=el('video');v.src='clips/'+reel.id+'.webm';v.controls=true;v.muted=true;v.playsInline=true;
+   const use=button('Взять видео',async()=>{
+    use.disabled=true;
+    try{
+     let asset=videos().find(a=>a.reel===reel.id);
+     if(!asset){
+      const r=await fetch(v.src);if(!r.ok)throw Error();const blob=await r.blob();
+      if(!$('popup').open||!tile.isConnected)return;
+      add([new File([blob],reel.title+'.webm',{type:'video/webm'})]);asset=assets.at(-1);asset.reel=reel.id;
+     }
+     if(!casts.has(asset)&&reel.id==='cats')casts.set(asset,[{name:'Танцор слева',look:null},{name:'Танцор справа',look:null}]);
+     $('popup').close();selectVideo(asset);
+    }catch{use.disabled=false;tile.append(el('small','Откройте студию через npm start или загрузите видео из clips.'))}
+   });tile.append(v,el('b',reel.title),use);grid.append(tile);
+  }
+ }));
+ scene.append(row(el('b','Замена персонажа'),reset),cover);
+ if(!current)scene.append(el('small','Выберите исходное видео и укажите, кого заменить.'));
+ const source=el('div');source.className='cast-source';
+ if(current){
+  const clip=media(current),caption=el('small',current.file.name);
+  clip.onloadedmetadata=()=>{if(Number.isFinite(clip.duration))caption.textContent=current.file.name+' · '+clip.duration.toFixed(1)+' с'};
+  source.append(clip,caption);
+ }
+ source.append(button(current?'Сменить видео':'＋ Загрузить видео',()=>pick('video',items=>selectVideo(items[0]))));
+ if(videos().length)source.append(button('Из медиабиблиотеки',()=>{
+  const panel=modal('Выберите исходное видео');
+  for(const a of videos())panel.append(button(a.file.name,()=>{$('popup').close();selectVideo(a)}));
+ }));
+ scene.append(source);
+ if(!current)return;
+ const total=roles.filter(r=>r.look).length;
+ scene.append(row(el('b','Персонажи и референсы'),el('span',total+' / '+roles.length)));
+ roles.forEach((role,i)=>{
+  const card=el('div');card.className='role-card';
+  if(role.look){card.classList.add('assigned');card.append(media(role.look),el('small',role.look.file.name))}
+  const name=el('input');name.value=role.name;name.placeholder='Например, танцор слева';name.maxLength=140;name.oninput=()=>role.name=name.value;
+  card.append(field('Кого заменить · '+(i+1),name),button(role.look?'Сменить образ':'Выбрать образ',()=>character(role)));
+  if(roles.length>1)card.append(button('Убрать персонажа',()=>{roles.splice(i,1);renderScene()}));
+  scene.append(card);
+ });
+ scene.append(button('＋ Добавить персонажа',()=>{roles.push(newRole(roles.length+1));renderScene();scene.querySelectorAll('.role-card input')[roles.length-1].focus()}));
+ const max=active?.params?.input_urls?.maxItems??(active?.fields.input_urls?null:1);
+ const hint=el('small',max&&roles.length>max?'У модели недостаточно полей для этих образов. Выберите другую справа.':'Для отправки укажите ссылки на видео и образы в порядке карточек. Перенос нескольких героев зависит от модели.');
+ scene.append(hint);
 }
+function character(role){
+ const chosen=new Set(),settings=el('details'),model=el('select'),instructions=el('textarea');
+ const models=catalog.filter(m=>!m.disabled&&m.type==='изображение'&&(m.fields.input_urls||m.fields.image_url));
+ for(const m of models){const limit=modelLimit(m);model.add(new Option((m.label||m.id.split(':')[0])+(limit?' · до '+limit+' фото':' · лимит не указан'),m.id))}
+ if(models.some(m=>m.id==='gpt-image-2:white'))model.value='gpt-image-2:white';
+ instructions.value=sheetPrompt;instructions.rows=6;
+ settings.append(el('summary','Настройки образа'),field('Модель',model),field('Промпт · портрет и четыре ракурса',instructions));
+ function assign(a){if(role.look!==a)clearCastLinks();role.look=a;if(!looks.includes(a))looks.push(a);if(role===pending?.role)pending=null;renderScene();$('popup').close()}
+ function draw(ready=false,library=false){
+  const body=modal('Образ персонажа');body.classList.add('identity');
+  const tabs=row();for(const [i,title] of ['Создать по фото','Есть готовый образ'].entries()){
+   const b=button(title,()=>draw(Boolean(i),true));b.setAttribute('aria-pressed',String(ready===Boolean(i)));tabs.append(b);
+  }
+  const m=models.find(x=>x.id===model.value),limit=modelLimit(m);
+  const block=el('section'),msg=el('small'),counter=el('span'),grid=el('div');grid.className='portrait';msg.setAttribute('role','alert');
+  const upload=el('input');upload.type='file';upload.accept='image/jpeg,image/png,image/webp';upload.multiple=!ready;upload.hidden=true;
+  const load=button(ready?'Загрузить готовый образ':'Загрузить фотографии',()=>upload.click());load.className='drop';
+  function receive(list){
+   const items=Array.from(list);if(!items.length)return;
+   if(items.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10*1024*1024))return msg.textContent='Нужны JPG, PNG или WebP до 10 МБ каждый.';
+   if((ready&&items.length>1)||(!ready&&limit&&chosen.size+items.length>limit))return msg.textContent='Слишком много фото для выбранной модели.';
+   const first=assets.length;add(items);const batch=assets.slice(first);
+   if(ready)return assign(batch[0]);batch.forEach(a=>chosen.add(a));draw(false,true);
+  }
+  upload.onchange=()=>receive(upload.files);load.ondrop=e=>{e.preventDefault();e.stopPropagation();receive(e.dataTransfer.files)};
+  body.append(tabs,el('small','Для персонажа: '+role.name),block);
+  block.append(row(el('b',ready?'Готовый образ':'Добавьте своё фото'),counter),el('small',ready?'Выберите один готовый лист или фото.':'Первое фото задаёт внешность. Остальные — только для одежды и деталей.'),upload,load,el('small','JPG, PNG или WebP · до 10 МБ'),button('Выбрать из медиабиблиотеки',()=>draw(ready,true)),grid,msg);
+  function update(){counter.textContent=ready?'':chosen.size+' / '+(limit||'—');create.disabled=!m||!chosen.size||!!(limit&&chosen.size>limit)||!instructions.value.trim();if(limit&&chosen.size>limit)msg.textContent='Уберите лишние фото.'}
+  const create=button('Подготовить образ',()=>{
+   if(draft.texts[6]?.trim()&&draft.texts[6]!==instructions.value.trim()&&!confirm('Заменить черновик «Фото → Фото»?'))return;
+   pending={role,files:[...chosen]};draft.models[6]=m.id;
+   const prefs=draft.opts['6:'+m.id]??={};
+   if(m.fields.aspect_ratio?.some(([v])=>v==='16:9'))prefs.aspect_ratio='16:9';
+   if(m.fields.mode?.some(([v])=>v==='image-to-image'))prefs.mode='image-to-image';
+   refDrafts.delete(JSON.stringify([origin,6,m.id]));setMode(6);tab(false);write(instructions.value.trim());preview(pending.files[0]);$('popup').close();
+   const links=$('refs').querySelector('details');if(links)links.open=true;
+   note('Лист из пяти видов. Добавьте HTTPS-ссылки в порядке: '+pending.files.map((a,i)=>`${i+1}. ${a.file.name}`).join(', ')+'. После генерации вернитесь и выберите готовый образ.');
+  });create.className='primary';
+  for(const a of new Set([...chosen,...(library?[...looks,...photos()]:[])])){
+   if(!assets.includes(a))continue;
+   const b=button('',()=>{
+    if(!['image/jpeg','image/png','image/webp'].includes(a.file.type)||a.file.size>10*1024*1024)return msg.textContent='Выберите JPG, PNG или WebP до 10 МБ.';
+    if(ready)return assign(a);
+    if(chosen.has(a))chosen.delete(a);else if(!limit||chosen.size<limit)chosen.add(a);else return msg.textContent='Достигнут лимит модели.';
+    draw(false,true);
+   });
+   b.setAttribute('aria-pressed',String(chosen.has(a)));b.append(media(a),el('span',(chosen.has(a)?([...chosen].indexOf(a)+1)+'. ':'')+a.file.name));grid.append(b);
+  }
+  if(library&&!grid.children.length)msg.textContent='В медиабиблиотеке пока нет фотографий.';
+  if(!ready){model.onchange=()=>draw(false,library);instructions.oninput=update;body.append(settings,el('small','Подготовит промпт и параметры. До подтверждения файлы остаются на компьютере. Для облака потребуются ссылки.'),create);update()}
+ }
+ draw();
+}
+buildScene=data=>{
+ if(mode===6&&pending&&data.prompt.includes('FIVE views')&&(data.opts.input_urls?.length||Number(!!data.opts.image_url))!==pending.files.length)throw Error('Добавьте ссылки на все выбранные фото в порядке выбора.');
+ if(mode!==3||!current)return;
+ if(roles.some(r=>!r.look||!r.name.trim()))throw Error('Укажите роль и выберите образ для каждого персонажа.');
+ const refs=data.opts.input_urls||data.opts.reference_image_urls||[data.opts.image_url].filter(Boolean);
+ if(refs.length!==roles.length||data.opts.input_urls&&data.opts.image_url)throw Error('Укажите по одной ссылке на образ в порядке карточек. Для нескольких ролей используйте одно поле списка.');
+ data.prompt+='\n'+roles.map((r,i)=>`Образ ${i+1}: ${r.name.trim()}.`).join('\n');
+};
+document.addEventListener('studio-settings',renderScene);
 function apply(asset){
- if(!modes[3]||modes[3][0]!=='Фото + Видео → Видео')return;
  const saved=recipes.get(asset);const prompt=saved?.text||'Замени главного героя видео персонажем с фотографии. Сохрани движение, темп, свет, фон и положение камеры.';
- if($('promptText').value.trim()&&$('promptText').value!==prompt&&!confirm('Заменить текущий промпт текстом шаблона?'))return;
- current=asset;setMode(3);if(saved&&Array.from($('model').options).some(o=>o.value===saved.model)){$('model').value=saved.model;$('model').onchange()}
- write(prompt);tab(false);preview(asset);renderScene();$('popup').close();note('Выбран режим «Фото + Видео». Проверьте поддержку замены у модели. Для отправки заполните ссылки.');
+ if(draft.texts[3]?.trim()&&draft.texts[3]!==prompt&&!confirm('Заменить текущий промпт текстом шаблона?'))return;
+ selectVideo(asset);if(saved&&Array.from($('model').options).some(o=>o.value===saved.model)){$('model').value=saved.model;$('model').onchange()}
+ write(prompt);tab(false);preview(asset);renderScene();$('popup').close();openStudio();note('Выбран режим «Фото + Видео». Проверьте поддержку замены у модели. Для отправки заполните ссылки.');
 }
-function gallery(filter='all'){
- const body=modal('Тренды и шаблоны');
- const grid=el('div');grid.className='grid';
- const choices=[['all','Все'],['video','Мои видео · '+videos().length],['star','Избранное']];
- const tabs=choices.map(([id,name])=>{const b=button(name,()=>gallery(id));b.classList.toggle('active',filter===id);return b});
- body.append(row(...tabs,button('＋ Видео',()=>pick('video',()=>gallery('video')))),el('small','Загрузите свой пример. «Повторить» выберет ролик и подставит промпт. Видео и избранное доступны до закрытия страницы.'),grid);
- function card(id,name,description,clip,action){if(filter==='star'&&!favorites.has(id))return;
- const item=el('section');const fav=button(favorites.has(id)?'★':'☆',()=>{if(favorites.has(id))favorites.delete(id);else favorites.add(id);gallery(filter)});fav.setAttribute('aria-label','Избранное: '+name);fav.setAttribute('aria-pressed',String(favorites.has(id)));
- if(clip){const v=media(clip);item.append(v);if(!matchMedia('(prefers-reduced-motion: reduce)').matches){v.onmouseenter=()=>v.play().catch(()=>{});v.onmouseleave=()=>v.pause()}}
- else{const tag=el('span','ПРОМПТ');tag.className='accent';item.append(tag)}
- const use=button(clip?'Повторить':'Вставить',action);use.className='primary';item.append(el('b',name),el('small',description),row(use,fav));grid.append(item)}
- for(const a of videos())card(a,a.file.name,recipes.get(a)?.text||'Движение из видео · новый герой',a,()=>apply(a));
- if(filter!=='video')for(const [name,text] of Object.entries(templates))card(name,name,text,null,()=>{write(text);tab(false);$('popup').close()});
- if(!grid.children.length)grid.append(el('small',filter==='star'?'Отметьте звёздочкой нужные шаблоны.':'Добавьте исходное видео через «＋ Видео».'))
+const explore=$('explore');
+let category='Все';
+function section(name){
+ for(const id of ['templates','projects','desk'])$(id).setAttribute('aria-pressed',String(id===name));
+ for(const v of document.querySelectorAll('video,audio'))v.pause();
+ explore.replaceChildren();explore.hidden=name==='desk';
+ $('workspace').hidden=$('launch').hidden=!explore.hidden;
+ window.scrollTo(0,0);
 }
-function character(page,chosen=new Set(),name=''){
- const body=modal('Образ персонажа');
- const tabs=[['photo','По фото'],['library','Готовые образы'],['create','По описанию']].map(([id,label])=>{const b=button(label,()=>character(id,chosen,name));b.classList.toggle('active',page===id);return b});body.append(row(...tabs));
- if(page==='create'){
- const text=el('textarea');text.placeholder='Опишите внешность, одежду и свет';text.rows=4;const model=el('select');for(const m of catalog.filter(m=>m.type==='изображение'))model.add(new Option(m.id,m.id));
- const submit=button('Подготовить генерацию фото',()=>{if(!text.value.trim())return text.focus();setMode(5);$('model').value=model.value;$('model').onchange();write(text.value.trim());tab(false);$('popup').close();note('Проверьте модель и отправьте запрос. Полученное фото можно добавить в образ.')});submit.className='primary';body.append(field('Модель изображения',model),field('Промпт для портрета',text),submit);return}
- if(page==='library'){
- const grid=el('div');grid.className='grid';body.append(grid);for(const look of looks){const files=look.files.filter(f=>assets.includes(f));if(!files.length)continue;const item=el('section');item.append(media(files[0]),el('b',look.name),button('Выбрать · '+files.length+' фото',()=>{hero={name:look.name,files};renderScene();$('popup').close()}));grid.append(item)}if(!grid.children.length)body.append(el('small','Пока нет образов. Соберите первый во вкладке «По фото».'));return}
- const title=el('input');title.value=name;title.placeholder='Например, Курьер';title.oninput=()=>name=title.value;
- const count=el('b'),grid=el('div');grid.className='portrait';const save=button('Сохранить и выбрать',()=>{hero={name:title.value.trim()||'Герой '+(looks.length+1),files:[...chosen]};looks.push(hero);renderScene();$('popup').close()});save.className='primary';
- function update(){count.textContent='Выбрано фото: '+chosen.size;save.disabled=!chosen.size}
- for(const a of photos()){const b=button('',()=>{if(chosen.has(a))chosen.delete(a);else chosen.add(a);b.classList.toggle('active',chosen.has(a));b.setAttribute('aria-pressed',String(chosen.has(a)));update()});b.classList.toggle('active',chosen.has(a));b.setAttribute('aria-pressed',String(chosen.has(a)));b.append(media(a),el('span',a.file.name));grid.append(b)}
- update();body.append(field('Имя образа',title),row(button('＋ Загрузить фото',()=>pick('image',items=>{items.forEach(a=>chosen.add(a));character('photo',chosen,name)})),count),el('small','Первое выбранное фото станет обложкой. Набор хранится в этой вкладке. Это не лимит модели.'),grid,save);
+function openStudio(){section('desk')}
+$('desk').onclick=openStudio;
+$('projects').onclick=()=>{
+ section('projects');
+ explore.append(el('h1','Мои проекты'),el('p','Черновики сохраняются в этом браузере по одному на каждый режим. Материалы и монтаж доступны до закрытия вкладки.'));
+ const list=el('div');list.className='drafts';explore.append(list);
+ for(const [i,text] of Object.entries(draft.texts)){
+  if(!text.trim()||!modes[i])continue;
+  const b=button('',()=>{openStudio();setMode(+i);tab(false);$('promptText').focus()});
+  b.append(el('b',modes[i][0]),el('span',text),el('i','Продолжить →'));list.append(b);
+ }
+ if(!list.children.length)list.append(button('Выбрать первый видеошаблон',()=>gallery()));
+ explore.append(el('h2','Материалы этой вкладки · '+assets.length));
+ const files=el('div');files.className='drafts';explore.append(files);
+ for(const asset of assets){const b=button(asset.file.name,()=>{openStudio();preview(asset)});files.append(b)}
+ files.append(button('＋ Добавить материалы',()=>{openStudio();$('attach').click()}));
+};
+function repeat(reel){
+ if(draft.texts[0]?.trim()&&draft.texts[0]!==reel.prompt&&!confirm('Заменить текст текущего видеочерновика?'))return;
+ draft.reel=reel.id;openStudio();setMode(0);tab(false);write(reel.prompt);preview();
+ $('promptText').focus({preventScroll:true});
 }
-galleryButton.onclick=()=>browse();
-if(!draft.texts[mode]?.trim()&&!assets.length)browse();
+function gallery(filter=category){
+ category=filter;section('templates');
+ const title=el('div');title.className='intro';
+ title.append(el('h1','Видеошаблоны'),button('＋ Своё видео',()=>pick('video',()=>gallery('video'))));
+ const tabs=row();tabs.classList.add('genres');
+ const grid=el('div');grid.className='reels';
+ explore.append(title,tabs,grid);
+ for(const [id,title] of [...['Все',...new Set(reels.map(x=>x.category)),'Избранное'].map(x=>[x,x]),['video','Мои видео']]){
+  const tab=button(title,()=>{gallery(id);explore.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})});
+  tab.setAttribute('aria-pressed',String(filter===id));tabs.append(tab);
+ }
+ const empty=el('p',filter==='Избранное'?'Добавьте видео в избранное кнопкой со звездой.':'Добавьте видео с компьютера. Файл останется в этой вкладке.');
+ function card(id,name,url,tag,action){
+  if(filter==='Избранное'&&!favorites.has(id))return;
+  const tile=el('section'),v=el('video');v.muted=true;v.playsInline=true;v.loop=true;v.preload='metadata';v.controls=true;
+  v.setAttribute('aria-label',name);v.src=url+'#t=0.15';
+  v.onplay=()=>{for(const other of grid.querySelectorAll('video'))if(other!==v)other.pause()};
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   tile.onpointerenter=e=>{if(e.pointerType==='mouse')v.play().catch(()=>{})};
+   tile.onpointerleave=e=>{if(e.pointerType==='mouse')v.pause()};
+  }
+  const star=button('',()=>{
+   if(favorites.has(id))favorites.delete(id);else favorites.add(id);
+   draft.stars=[...favorites].filter(x=>typeof x==='string');persist();
+   if(filter==='Избранное')gallery(filter);else paint();
+  });
+  function paint(){star.textContent=favorites.has(id)?'★':'☆';star.setAttribute('aria-pressed',String(favorites.has(id)))}
+  paint();star.setAttribute('aria-label','Избранное: '+name);star.className='star';
+  const use=button('Повторить →',action);use.setAttribute('aria-label','Повторить: '+name);use.disabled=true;
+  v.onloadeddata=()=>{use.disabled=false};
+  v.onerror=()=>{tile.remove();if(!grid.children.length)grid.append(el('p','Не удалось воспроизвести видео. Проверьте формат и наличие файлов.'))};
+  const copy=el('div');copy.append(el('small',tag),el('b',name));tile.append(v,star,row(copy,use));grid.append(tile);
+ }
+ if(filter!=='video')for(const reel of reels){
+  if(!['Все','Избранное',reel.category].includes(filter))continue;
+  card(reel.id,reel.title,'clips/'+reel.id+'.webm',reel.category+' · 4 с',()=>repeat(reel));
+ }
+ if(filter==='video'||filter==='Избранное')for(const a of videos())card(a,a.file.name,a.url,'Моё видео',()=>apply(a));
+ if(!grid.children.length)grid.append(empty);
+}
+$('templates').onclick=()=>gallery();
+if(!draft.texts[mode]?.trim())gallery();else openStudio();
 $('popup').addEventListener('close',()=>{for(const v of $('content').querySelectorAll('video'))v.pause()});
 new MutationObserver(()=>{renderScene();if(selected?.kind==='video'){
  const asset=selected;$('actions').append(button('Сохранить шаблон',()=>{recipes.set(asset,{text:$('promptText').value.trim(),model:active?.id});gallery('video')}))

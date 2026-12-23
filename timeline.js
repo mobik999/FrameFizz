@@ -17,7 +17,7 @@ bar.append(caption,ratio,start,stop,progress);timeline.append(bar,rows,result);
 $('box').before(timeline);
 const insert=button('＋ В монтаж',()=>enqueue(selected));
 const toggle=button('Монтаж',()=>{timeline.hidden=!timeline.hidden;refresh()});
-$('templates').after(toggle);$('turn').before(insert);
+$('focusMode').before(toggle);$('turn').before(insert);
 function mediaReady(media,event,signal){return new Promise((resolve,reject)=>{
  const cleanup=()=>{clearTimeout(timer);media.removeEventListener(event,done);media.removeEventListener('error',fail);signal?.removeEventListener('abort',fail)};
  const done=()=>{cleanup();resolve()};const fail=()=>{cleanup();reject(Error(signal?.aborted?'Экспорт отменён':'Не удалось прочитать материал'))};
