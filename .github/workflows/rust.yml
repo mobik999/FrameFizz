@@ -27,6 +27,29 @@ jobs:
         run: |
           $root = 'src-tauri/target/release/studio'
           if (!(Test-Path "$root/index.html") -or (Get-ChildItem "$root/clips/*.webm").Count -ne 13) { throw 'Missing studio assets' }
+      - name: Install and test packaged studio
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.1
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright install failed' }
+          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe' | Select-Object -First 1
+          if (!$installer) { throw 'Installer not found' }
+          $installDir = Join-Path $env:RUNNER_TEMP 'FrameFizz-test'
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installDir") -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw 'Installation failed' }
+          $exe = Join-Path $installDir 'framefizz-desktop.exe'
+          if (!(Test-Path $exe)) { throw 'Installed executable not found' }
+          if (!(Test-Path (Join-Path $installDir 'studio/index.html'))) { throw 'Installed studio missing' }
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9224'
+          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'FrameFizz-test-profile'
+          $app = Start-Process -FilePath $exe -PassThru
+          try {
+            node desktop.test.cjs
+            if ($LASTEXITCODE -ne 0) { throw 'Desktop user flow failed' }
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: FrameFizz-Windows-x64
