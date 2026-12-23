@@ -1,0 +1,12 @@
+*
+!/.gitignore
+!/index.html
+!/catalog.js
+!/scene.js
+!/timeline.js
+!/provider.js
+!/cli.js
+!/package.json
+!/README.md
+!/studio.test.js
+!/reels.js
