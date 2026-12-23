@@ -1,53 +1,72 @@
-'use strict';
-const assert = require('node:assert/strict');
-const { setTimeout: delay } = require('node:timers/promises');
-const { chromium } = require('playwright');
+(() => {
+ 'use strict';
+ if (window.top !== window || location.href !== 'http://127.0.0.1:8792/') return;
 
-async function waitForWebView(endpoint, pid) {
- const deadline = Date.now() + 45000;
- let lastError;
- while (Date.now() < deadline) {
-  if (pid) {
-   try { process.kill(pid, 0); }
-   catch (error) { if (error.code === 'ESRCH') throw new Error('FrameFizz exited before WebView2 was ready'); else throw error; }
-  }
+ let scriptError = false;
+ window.addEventListener('error', event => {
+  if (event.target === window || event.target?.tagName === 'SCRIPT') scriptError = true;
+ }, true);
+ window.addEventListener('unhandledrejection', () => { scriptError = true; });
+ const titles = {
+  pass: 'FrameFizz self-test: pass',
+  gallery: 'FrameFizz self-test: gallery',
+  video: 'FrameFizz self-test: video',
+  repeat: 'FrameFizz self-test: repeat',
+  range: 'FrameFizz self-test: range',
+  script: 'FrameFizz self-test: script',
+ };
+ let failure = 'gallery';
+ const check = condition => { if (!condition) throw new Error('Smoke test assertion failed'); };
+
+ async function run() {
+  check(document.querySelector('.reels'));
+  const videos = [...document.querySelectorAll('.reels video')];
+  check(videos.length === 13);
+
+  failure = 'video';
+  await Promise.all(videos.map(video => {
+   check(!video.error);
+   if (video.readyState >= 2) return;
+   return new Promise((resolve, reject) => {
+    video.addEventListener('loadeddata', resolve, { once: true });
+    video.addEventListener('error', reject, { once: true });
+    video.preload = 'auto';
+   });
+  }));
+  check(videos.every(video => video.videoWidth > 0));
+  await videos[0].play();
+  videos[0].pause();
+
+  failure = 'repeat';
+  const repeat = document.querySelector('button[aria-label="Повторить: Танцующие коты"]');
+  check(repeat && !repeat.disabled);
+  repeat.click();
+  check(document.querySelector('#desk').getAttribute('aria-pressed') === 'true');
+  check(document.querySelector('#promptText').value.includes('Два рыжих кота'));
+  check(document.querySelector('#mode').value === '0');
+
+  failure = 'range';
+  const response = await fetch('/clips/cats.webm', { headers: { Range: 'bytes=0-20' } });
+  check(response.status === 206 && (await response.arrayBuffer()).byteLength === 21);
+  check(!scriptError);
+ }
+
+ async function report() {
+  let deadline;
   try {
-   const response = await fetch(endpoint + '/json/version', { signal: AbortSignal.timeout(2000) });
-   if (!response.ok) throw new Error('CDP status ' + response.status);
-   if ((await response.json()).webSocketDebuggerUrl) return;
-   throw new Error('CDP websocket is not ready');
-  } catch (error) { lastError = error; }
-  await delay(350);
+   const timeout = new Promise((_, reject) => { deadline = setTimeout(reject, 55000); });
+   await Promise.race([run(), timeout]);
+   document.title = titles.pass;
+  } catch {
+   document.title = titles[scriptError ? 'script' : failure];
+  } finally {
+   clearTimeout(deadline);
+  }
  }
- throw new Error('WebView2 did not open its test port in 45 seconds', { cause: lastError });
-}
 
-async function run() {
- const endpoint = 'http://127.0.0.1:9224';
- const studio = 'http://127.0.0.1:8792';
- await waitForWebView(endpoint, Number(process.argv[2] || 0));
- const browser = await chromium.connectOverCDP(endpoint, { timeout: 30000 });
- try {
-  const context = browser.contexts()[0];
-  const page = context.pages()[0] || await context.waitForEvent('page', { timeout: 20000 });
-  const errors = [];
-  page.on('pageerror', err => errors.push(err.message));
-  await page.waitForURL(studio + '/', { timeout: 30000 });
-  await page.reload();
-  await page.getByRole('heading', { name: 'Видеошаблоны' }).waitFor({ timeout: 20000 });
-  const videos = page.locator('.reels video');
-  assert.equal(await videos.count(), 13);
-  await page.waitForFunction(() => [...document.querySelectorAll('.reels video')].length === 13 && [...document.querySelectorAll('.reels video')].every(v => v.readyState >= 2 && v.videoWidth > 0), null, { timeout: 45000 });
-  await page.getByRole('button', { name: 'Повторить: Танцующие коты' }).click();
-  assert.match(await page.locator('#promptText').inputValue(), /Два рыжих кота/);
-  assert.equal(await page.locator('#mode').inputValue(), '0');
-  const result = await fetch(studio + '/clips/cats.webm', { headers: { Range: 'bytes=0-20' } });
-  assert.equal(result.status, 206);
-  assert.equal((await result.arrayBuffer()).byteLength, 21);
-  assert.deepEqual(errors, []);
-  console.log('Desktop: 13 playable videos, Repeat, prompt, range response and no script errors.');
- } finally {
-  await browser.close();
+ if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', report, { once: true });
+ } else {
+  report();
  }
-}
-run().catch(error => { console.error(error); process.exitCode = 1; });
+})();

@@ -31,8 +31,6 @@ jobs:
         shell: pwsh
         timeout-minutes: 8
         run: |
-          npm install --no-save --package-lock=false playwright@1.66.1
-          if ($LASTEXITCODE -ne 0) { throw 'Playwright install failed' }
           $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe' | Select-Object -First 1
           if (!$installer) { throw 'Installer not found' }
           $installDir = Join-Path $env:RUNNER_TEMP 'FrameFizz-test'
@@ -41,16 +39,11 @@ jobs:
           $exe = Join-Path $installDir 'framefizz-desktop.exe'
           if (!(Test-Path $exe)) { throw 'Installed executable not found' }
           if (!(Test-Path (Join-Path $installDir 'studio/index.html'))) { throw 'Installed studio missing' }
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9224'
-          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'FrameFizz-test-profile'
-          $app = Start-Process -FilePath $exe -WorkingDirectory $installDir -PassThru
+          $app = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $installDir -PassThru
           try {
-            node desktop.test.cjs $app.Id
-            if ($LASTEXITCODE -ne 0) {
-              $app.Refresh()
-              if ($app.HasExited) { throw "FrameFizz exited: $($app.ExitCode)" }
-              throw 'Desktop user flow failed'
-            }
+            if (!$app.WaitForExit(90000)) { throw 'The installed studio did not report a WebView2 result' }
+            if ($app.ExitCode -ne 0) { throw "FrameFizz self-test failed: $($app.ExitCode) (10 gallery, 11 video, 12 repeat, 13 range, 14 scripts, 15 no result)" }
+            Write-Host 'WebView2: 13 videos decoded, first clip played, Repeat, prompt and HTTP range passed.'
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }
           }
