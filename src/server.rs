@@ -89,8 +89,19 @@ async fn proxy(
         .into_response())
 }
 
-fn app(host: String, client: Client) -> Router {
-    let mut router = Router::new().route_service("/", ServeFile::new("index.html"));
+pub async fn desktop(root: std::path::PathBuf, listener: std::net::TcpListener) -> crate::Result {
+    let host = listener.local_addr()?.to_string();
+    let listener = tokio::net::TcpListener::from_std(listener)?;
+    let client = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(85))
+        .build()?;
+    axum::serve(listener, app(host, client, &root)).await?;
+    Ok(())
+}
+
+fn app(host: String, client: Client, root: &std::path::Path) -> Router {
+    let mut router = Router::new().route_service("/", ServeFile::new(root.join("index.html")));
     for file in [
         "index.html",
         "studio.css",
@@ -100,11 +111,11 @@ fn app(host: String, client: Client) -> Router {
         "reels.js",
         "timeline.js",
     ] {
-        router = router.route_service(&format!("/{file}"), ServeFile::new(file));
+        router = router.route_service(&format!("/{file}"), ServeFile::new(root.join(file)));
     }
     for reel in crate::reels() {
         let file = format!("clips/{}.webm", reel["id"].as_str().unwrap());
-        router = router.route_service(&format!("/{file}"), ServeFile::new(file));
+        router = router.route_service(&format!("/{file}"), ServeFile::new(root.join(file)));
     }
     router
         .route("/plus/api/media-catalog", get(proxy))
@@ -122,7 +133,7 @@ pub async fn serve(port: u16, client: Client) -> crate::Result {
     let host = format!("127.0.0.1:{port}");
     let listener = tokio::net::TcpListener::bind(&host).await?;
     println!("FrameFizz: http://{host}/");
-    axum::serve(listener, app(host, client)).await?;
+    axum::serve(listener, app(host, client, std::path::Path::new("."))).await?;
     Ok(())
 }
 
@@ -132,7 +143,7 @@ async fn local_studio() {
     let host = listener.local_addr().unwrap().to_string();
     let base = format!("http://{host}");
     let client = Client::builder().no_proxy().build().unwrap();
-    let router = app(host, client.clone());
+    let router = app(host, client.clone(), std::path::Path::new("."));
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     let clip = client
         .get(format!("{base}/clips/cats.webm"))

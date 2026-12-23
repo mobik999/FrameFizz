@@ -17,6 +17,16 @@
 !/Cargo.lock
 !/src/
 !/src/*.rs
+!/src-tauri/
+!/src-tauri/Cargo.toml
+!/src-tauri/Cargo.lock
+!/src-tauri/build.rs
+!/src-tauri/tauri.conf.json
+!/src-tauri/src/
+!/src-tauri/src/*.rs
+!/src-tauri/icons/
+!/src-tauri/icons/icon.ico
 !/.github/
 !/.github/workflows/
 !/.github/workflows/rust.yml
+!/desktop.test.cjs

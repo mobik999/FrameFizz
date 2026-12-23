@@ -1,0 +1,15 @@
+[package]
+name = "framefizz-desktop"
+version = "0.3.0"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+framefizz = { path = ".." }
+tauri = "2"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

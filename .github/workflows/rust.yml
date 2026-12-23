@@ -14,3 +14,41 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes @tauri-apps/cli@2 build --bundles nsis -- --locked
+      - name: Check packaged resources
+        shell: pwsh
+        run: |
+          $root = 'src-tauri/target/release/studio'
+          if (!(Test-Path "$root/index.html") -or (Get-ChildItem "$root/clips/*.webm").Count -ne 13) { throw 'Missing studio assets' }
+      - name: Install and test packaged studio
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe' | Select-Object -First 1
+          if (!$installer) { throw 'Installer not found' }
+          $installDir = Join-Path $env:RUNNER_TEMP 'FrameFizz-test'
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installDir") -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw 'Installation failed' }
+          $exe = Join-Path $installDir 'framefizz-desktop.exe'
+          if (!(Test-Path $exe)) { throw 'Installed executable not found' }
+          if (!(Test-Path (Join-Path $installDir 'studio/index.html'))) { throw 'Installed studio missing' }
+          $app = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $installDir -PassThru
+          try {
+            if (!$app.WaitForExit(90000)) { throw 'The installed studio did not report a WebView2 result' }
+            if ($app.ExitCode -ne 0) { throw "FrameFizz self-test failed: $($app.ExitCode) (10 gallery, 11 video, 12 repeat, 13 range, 14 scripts, 15 no result)" }
+            Write-Host 'WebView2: 13 videos decoded, first clip played, Repeat, prompt and HTTP range passed.'
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FrameFizz-Windows-x64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
