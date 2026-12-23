@@ -43,10 +43,14 @@ jobs:
           if (!(Test-Path (Join-Path $installDir 'studio/index.html'))) { throw 'Installed studio missing' }
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9224'
           $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'FrameFizz-test-profile'
-          $app = Start-Process -FilePath $exe -PassThru
+          $app = Start-Process -FilePath $exe -WorkingDirectory $installDir -PassThru
           try {
-            node desktop.test.cjs
-            if ($LASTEXITCODE -ne 0) { throw 'Desktop user flow failed' }
+            node desktop.test.cjs $app.Id
+            if ($LASTEXITCODE -ne 0) {
+              $app.Refresh()
+              if ($app.HasExited) { throw "FrameFizz exited: $($app.ExitCode)" }
+              throw 'Desktop user flow failed'
+            }
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }
           }

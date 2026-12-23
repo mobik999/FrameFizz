@@ -1,10 +1,31 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
+
+async function waitForWebView(endpoint, pid) {
+ const deadline = Date.now() + 45000;
+ let lastError;
+ while (Date.now() < deadline) {
+  if (pid) {
+   try { process.kill(pid, 0); }
+   catch (error) { if (error.code === 'ESRCH') throw new Error('FrameFizz exited before WebView2 was ready'); else throw error; }
+  }
+  try {
+   const response = await fetch(endpoint + '/json/version', { signal: AbortSignal.timeout(2000) });
+   if (!response.ok) throw new Error('CDP status ' + response.status);
+   if ((await response.json()).webSocketDebuggerUrl) return;
+   throw new Error('CDP websocket is not ready');
+  } catch (error) { lastError = error; }
+  await delay(350);
+ }
+ throw new Error('WebView2 did not open its test port in 45 seconds', { cause: lastError });
+}
 
 async function run() {
  const endpoint = 'http://127.0.0.1:9224';
  const studio = 'http://127.0.0.1:8792';
+ await waitForWebView(endpoint, Number(process.argv[2] || 0));
  const browser = await chromium.connectOverCDP(endpoint, { timeout: 30000 });
  try {
   const context = browser.contexts()[0];
