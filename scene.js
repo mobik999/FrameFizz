@@ -98,17 +98,33 @@ function renderScene(){
  scene.append(hint);
 }
 function character(role){
- const chosen=new Set(),settings=el('details'),model=el('select'),instructions=el('textarea');
- const models=catalog.filter(m=>!m.disabled&&m.type==='изображение'&&(m.fields.input_urls||m.fields.image_url));
- for(const m of models){const limit=modelLimit(m);model.add(new Option((m.label||m.id.split(':')[0])+(limit?' · до '+limit+' фото':' · лимит не указан'),m.id))}
- if(models.some(m=>m.id==='gpt-image-2:white'))model.value='gpt-image-2:white';
+ const chosen=new Set(),settings=el('details'),instructions=el('textarea');
+ const labels=new Map([['seedream-5-0-pro','Seedream 5 Pro'],['seedream-5-0-flash','Seedream 5 Flash'],['seedream-4-5','Seedream 4.5'],['gpt-image-2','GPT Image 2'],['nano-banana-2','Nano Banana 2'],['nano-banana-pro','Nano Banana Pro']]);
+ const base=m=>m.id.split(':')[0];
+ const rank=m=>{const i=[...labels.keys()].indexOf(base(m));return i<0?labels.size:i};
+ const models=catalog.filter(m=>!m.disabled&&m.type==='изображение'&&(m.fields.input_urls||m.fields.image_url)).sort((a,b)=>rank(a)-rank(b));
+ const model=el('select');model.className='identity-model';
+ for(const m of models){
+  const limit=modelLimit(m),name=labels.get(base(m))||m.label||base(m);
+  model.add(new Option(name+(limit?' · до '+limit+' фото':' · лимит не указан'),m.id));
+ }
+ const preferred=models.find(m=>m.id===draft.models[6])||models.find(m=>base(m)==='gpt-image-2');
+ if(preferred)model.value=preferred.id;
  instructions.value=sheetPrompt;instructions.rows=6;
- settings.append(el('summary','Настройки образа'),field('Модель',model),field('Промпт · портрет и четыре ракурса',instructions));
+ const prompt=el('details');prompt.append(el('summary','Промпт · портрет и четыре ракурса'),instructions);
+ instructions.setAttribute('aria-label','Промпт образа');
+ settings.className='look-settings';settings.append(el('summary','Настройки образа'),field('Модель',model),prompt);
+ function icon(name){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  path.setAttribute('d',name==='stars'?'M10 3 12 10 19 12 12 14 10 21 8 14 1 12 8 10Z M19 1V7 M16 4H22 M19 17V21 M17 19H21':'M13 4H5Q3 4 3 6V19Q3 21 5 21H18Q20 21 20 19V11 M3 17 9 11 13 15 16 12 20 16 M19 2V8 M16 5H22 M8 8H8.1');
+  svg.append(path);return svg;
+ }
  function assign(a){if(role.look!==a)clearCastLinks();role.look=a;if(!looks.includes(a))looks.push(a);if(role===pending?.role)pending=null;renderScene();$('popup').close()}
  function draw(ready=false,library=false){
   const body=modal('Образ персонажа');body.classList.add('identity');
   const tabs=row();for(const [i,title] of ['Создать по фото','Есть готовый образ'].entries()){
-   const b=button(title,()=>draw(Boolean(i),true));b.setAttribute('aria-pressed',String(ready===Boolean(i)));tabs.append(b);
+   const b=button(title,()=>{if(ready!==Boolean(i))draw(Boolean(i),Boolean(i))});b.prepend(icon(i?'photo':'stars'));b.setAttribute('aria-pressed',String(ready===Boolean(i)));tabs.append(b);
   }
   const m=models.find(x=>x.id===model.value),limit=modelLimit(m);
   const block=el('section'),msg=el('small'),counter=el('span'),grid=el('div');grid.className='portrait';msg.setAttribute('role','alert');
@@ -123,9 +139,17 @@ function character(role){
   }
   upload.onchange=()=>receive(upload.files);load.ondrop=e=>{e.preventDefault();e.stopPropagation();receive(e.dataTransfer.files)};
   body.append(tabs,el('small','Для персонажа: '+role.name),block);
-  block.append(row(el('b',ready?'Готовый образ':'Добавьте своё фото'),counter),el('small',ready?'Выберите один готовый лист или фото.':'Первое фото задаёт внешность. Остальные — только для одежды и деталей.'),upload,load,el('small','JPG, PNG или WebP · до 10 МБ'),button('Выбрать из медиабиблиотеки',()=>draw(ready,true)),grid,msg);
-  function update(){counter.textContent=ready?'':chosen.size+' / '+(limit||'—');create.disabled=!m||!chosen.size||!!(limit&&chosen.size>limit)||!instructions.value.trim();if(limit&&chosen.size>limit)msg.textContent='Уберите лишние фото.'}
-  const create=button('Подготовить образ',()=>{
+  load.prepend(icon('photo'));load.append(el('small','JPG, PNG или WebP · до 10 МБ'));
+  const libraryButton=button('Выбрать фотографии из медиабиблиотеки',()=>draw(ready,true));libraryButton.prepend(icon('photo'));
+  counter.setAttribute('aria-live','polite');
+  block.append(row(el('b',ready?'Готовый образ':'Добавьте своё фото'),counter),el('small',ready?'Выберите один готовый лист или фото.':'Чёткое фото лица поможет сохранить вашу внешность в новом образе.'),upload,load,libraryButton,grid,msg);
+  const footer=el('footer'),hint=el('small');
+  function update(){
+   counter.textContent=ready?'':chosen.size+' / '+(limit||'—');
+   const problem=!m?'Нет доступных моделей для работы с фото.':!chosen.size?'Добавьте фото, чтобы создать образ.':limit&&chosen.size>limit?'Уберите лишние фото или смените модель.':!instructions.value.trim()?'Заполните промпт образа.':'';
+   create.disabled=!!problem;hint.textContent=problem||'Первое фото задаёт внешность. На следующем шаге добавьте ссылки и подтвердите генерацию.';
+  }
+  const create=button('Создать образ',()=>{
    if(draft.texts[6]?.trim()&&draft.texts[6]!==instructions.value.trim()&&!confirm('Заменить черновик «Фото → Фото»?'))return;
    pending={role,files:[...chosen]};draft.models[6]=m.id;
    const prefs=draft.opts['6:'+m.id]??={};
@@ -146,7 +170,10 @@ function character(role){
    b.setAttribute('aria-pressed',String(chosen.has(a)));b.append(media(a),el('span',(chosen.has(a)?([...chosen].indexOf(a)+1)+'. ':'')+a.file.name));grid.append(b);
   }
   if(library&&!grid.children.length)msg.textContent='В медиабиблиотеке пока нет фотографий.';
-  if(!ready){model.onchange=()=>draw(false,library);instructions.oninput=update;body.append(settings,el('small','Подготовит промпт и параметры. До подтверждения файлы остаются на компьютере. Для облака потребуются ссылки.'),create);update()}
+  if(!ready){
+   model.onchange=()=>{draw(false,library);model.focus({preventScroll:true})};instructions.oninput=update;
+   block.append(settings);create.prepend(icon('stars'));footer.append(hint,create);body.append(footer);update();
+  }
  }
  draw();
 }
