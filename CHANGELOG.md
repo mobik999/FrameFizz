@@ -34,6 +34,10 @@
 - `npm test` — 26 тестов, `npm run test:ui` — jsdom-проба из 8 сценариев, `npm run scope` — статический анализ «нет глобальных имён».
 - `acorn` в devDependencies (только для анализатора), `package-lock.json` в репозитории, CI ставит зависимости через `npm ci`.
 
+### Добавлено
+
+- `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/architecture.md`, `.editorconfig`.
+
 ### Известные ограничения 0.3.0
 
 - Windows-установщик не подписан.
