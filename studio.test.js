@@ -118,6 +118,13 @@ test('Связи модулей явные: хуки и шина вместо с
  assert.ok(!/buildScene/.test(provider),'в provider.js остался изменяемый слот buildScene');
  assert.ok(!/studio-settings/.test(ff+provider+scene),'осталось событие document studio-settings');
 });
+test('Одна версия во всех манифестах',()=>{
+ const pkg=JSON.parse(readFileSync('package.json','utf8')).version;
+ const cargo=/^version\s*=\s*"([^"]+)"/m.exec(readFileSync('Cargo.toml','utf8'))?.[1];
+ const desktop=/^version\s*=\s*"([^"]+)"/m.exec(readFileSync('src-tauri/Cargo.toml','utf8'))?.[1];
+ const tauri=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8')).version;
+ assert.deepEqual({package:pkg,cargo,tauri}, {package:pkg,cargo:pkg,tauri:pkg}, 'версии разошлись: package '+pkg+', Cargo '+cargo+', tauri '+tauri);
+});
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}
 });
