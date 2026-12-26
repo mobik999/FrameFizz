@@ -59,14 +59,22 @@
   check(!scriptError);
  }
 
+ // Результат сообщаем двумя каналами: заголовком окна (его слушает Tauri) и
+ // window.__selfTest — по нему видно состояние в отладчике и он пригодится,
+ // если появится IPC без плагинов.
+ function signal(status) {
+  window.__selfTest = status;
+  document.title = titles[status];
+ }
+
  async function report() {
   let deadline;
   try {
    const timeout = new Promise((_, reject) => { deadline = setTimeout(reject, 55000); });
    await Promise.race([run(), timeout]);
-   document.title = titles.pass;
+   signal('pass');
   } catch {
-   document.title = titles[scriptError ? 'script' : failure];
+   signal(scriptError ? 'script' : failure);
   } finally {
    clearTimeout(deadline);
   }

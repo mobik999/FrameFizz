@@ -97,6 +97,20 @@ test('Модули: FF — известный глобал, неизвестны
   assert.deepEqual(free,[],file+': неизвестные имена '+free.join(' '));
  }
 });
+test('Десктопный self-test: канал отчёта не перебивается продуктом',()=>{
+ const files=JSON.parse(readFileSync('studio-files.json','utf8')).filter(f=>f.endsWith('.js'));
+ for(const file of files){
+  assert.ok(!/document\.title\s*=/.test(readFileSync(file,'utf8')),file+': присваивает document.title — по нему Tauri читает self-test');
+ }
+ const desktop=readFileSync('desktop.test.cjs','utf8');
+ assert.match(desktop,/document\.title = titles\[status\]/,'заголовок должен ставиться только через signal()');
+ assert.match(desktop,/window\.__selfTest = status/,'результат должен дублироваться в window.__selfTest');
+ const rust=readFileSync('src-tauri/src/main.rs','utf8');
+ for(const status of ['pass','gallery','video','repeat','range','dialog','script']){
+  assert.ok(desktop.includes("'"+status+"'"),'desktop.test.cjs не знает статус '+status);
+  assert.ok(rust.includes('"FrameFizz self-test: '+status+'"'),'main.rs не разбирает заголовок '+status);
+ }
+});
 test('Каталог: дата снимка есть и не в будущем (возраст — информационно)',(t)=>{
  const src=readFileSync('catalog.js','utf8');
  const found=/Снимок каталога PlusVibe от (\d{2})\.(\d{2})\.(\d{4})/.exec(src);
