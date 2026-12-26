@@ -77,29 +77,30 @@ jobs:
       - name: Coverage gate
         shell: bash
         run: |
-          npm run coverage:core > core-cov.txt 2>&1
-          npm run coverage:gate > gate-cov.txt 2>&1
-      - name: Показать отчёт покрытия в аннотациях
-        if: failure()
-        run: |
-          python3 - <<'PY'
-          import os
-          parts = []
+          # Пороги покрытия. Отчёт печатаем аннотациями прямо здесь:
+          # лог джобы недоступен, а шаг с if: failure() может быть отменён.
+          npm run coverage:core > core-cov.txt 2>&1; core=$?
+          npm run coverage:gate > gate-cov.txt 2>&1; gate=$?
+          echo "coverage:core=$core coverage:gate=$gate"
+          if [ "$core" -ne 0 ] || [ "$gate" -ne 0 ]; then
+            python3 - <<'PY'
+          import os, re
           for name in ('core-cov.txt', 'gate-cov.txt'):
-              if os.path.exists(name):
-                  text = open(name, encoding='utf-8', errors='replace').read()
-                  parts.append((name, text))
-          for name, text in parts:
-              bad = [line for line in text.splitlines()
-                     if line.startswith('not ok') or 'error' in line.lower() or 'threshold' in line.lower()]
-              if bad:
-                  parts.append((name + ':ошибки', '\n'.join(bad[:20])))
-          for name, text in parts:
-              text = text.strip()
-              for i in range(0, min(len(text), 5700), 950):
-                  chunk = text[i:i + 950].replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+              if not os.path.exists(name):
+                  continue
+              text = open(name, encoding='utf-8', errors='replace').read()
+              lines = text.splitlines()
+              picked = [line for line in lines if re.search(r'^(not ok|# (tests|pass|fail|all|duration))|^# \w+\.js|threshold|Не удалось|Error:', line)]
+              if not picked:
+                  picked = lines[-25:]
+              body = '\n'.join(picked)
+              for i in range(0, min(len(body), 7600), 950):
+                  chunk = body[i:i + 950].replace('%', '%25').replace('\r', '').replace('\n', '%0A')
                   print(f"::error title={name} {i // 950 + 1}::{chunk}")
           PY
+            exit 1
+          fi
+          grep -E '^# (cli|core)\.js|^# all files' gate-cov.txt
       - run: npm run test:ui
   windows:
     runs-on: windows-latest
