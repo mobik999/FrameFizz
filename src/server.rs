@@ -49,10 +49,10 @@ async fn proxy(
         .path()
         .strip_prefix("/plus")
         .ok_or(StatusCode::NOT_FOUND)?;
-    if let Some(id) = path.strip_prefix("/api/media/jobs/") {
-        if !valid_job(id) {
-            return Err(StatusCode::NOT_FOUND);
-        }
+    if let Some(id) = path.strip_prefix("/api/media/jobs/")
+        && !valid_job(id)
+    {
+        return Err(StatusCode::NOT_FOUND);
     }
     let submit = path == "/api/media/generate";
     let url = format!("{BASE}{path}");
