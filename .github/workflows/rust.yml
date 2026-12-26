@@ -86,8 +86,8 @@ jobs:
           {
             echo "gate:"
             grep -E '^# (all files|[^ ]+\.(js|cjs))' gate-cov.txt
-            echo "core:"
-            grep -E '^# (all files|[^ ]+\.(js|cjs))' core-cov.txt
+            grep -E '^(not ok|# (tests|pass|fail))' gate-cov.txt | head -12
+            echo "cli.test.js: $(wc -l < cli.test.js) строк"
           } > cov-summary.txt
           size=$(wc -c < cov-summary.txt)
           off=0; chunk_no=1
