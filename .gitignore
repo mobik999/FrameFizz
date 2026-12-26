@@ -32,3 +32,5 @@
 !/desktop.test.cjs
 !/tools/
 !/tools/*.cjs
+!/reels.json
+!/studio-files.json

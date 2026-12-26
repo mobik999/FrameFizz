@@ -11,10 +11,10 @@
       "../index.html": "studio/index.html",
       "../studio.css": "studio/studio.css",
       "../catalog.js": "studio/catalog.js",
-      "../scene.js": "studio/scene.js",
       "../provider.js": "studio/provider.js",
-      "../timeline.js": "studio/timeline.js",
+      "../scene.js": "studio/scene.js",
       "../reels.js": "studio/reels.js",
+      "../timeline.js": "studio/timeline.js",
       "../clips/*.webm": "studio/clips/"
     }
   }

@@ -100,21 +100,19 @@ pub async fn desktop(root: std::path::PathBuf, listener: std::net::TcpListener) 
     Ok(())
 }
 
+fn studio_files() -> Vec<String> {
+    serde_json::from_str(include_str!("../studio-files.json"))
+        .expect("Некорректный список файлов студии")
+}
+
 fn app(host: String, client: Client, root: &std::path::Path) -> Router {
     let mut router = Router::new().route_service("/", ServeFile::new(root.join("index.html")));
-    for file in [
-        "index.html",
-        "studio.css",
-        "catalog.js",
-        "provider.js",
-        "scene.js",
-        "reels.js",
-        "timeline.js",
-    ] {
+    for file in studio_files() {
         router = router.route_service(&format!("/{file}"), ServeFile::new(root.join(file)));
     }
     for reel in crate::reels() {
-        let file = format!("clips/{}.webm", reel["id"].as_str().unwrap());
+        let id = reel["id"].as_str().unwrap_or_default();
+        let file = format!("clips/{id}.webm");
         router = router.route_service(&format!("/{file}"), ServeFile::new(root.join(file)));
     }
     router

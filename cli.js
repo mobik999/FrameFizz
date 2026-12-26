@@ -4,8 +4,9 @@ const http=require('node:http');
 const {readFile,stat}=require('node:fs/promises');
 const path=require('node:path');
 const {plus,normalize,estimate,defaults,modelList}=require('./provider');
-const reels=require('./reels');
-const publicFiles=new Set(['index.html','studio.css','catalog.js','provider.js','scene.js','reels.js','timeline.js',...reels.map(r=>'clips/'+r.id+'.webm')]);
+const reels=require('./reels.json');
+const studioFiles=require('./studio-files.json');
+const publicFiles=new Set([...studioFiles,...reels.map(r=>'clips/'+r.id+'.webm')]);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webm':'video/webm'};
 async function handle(req,res){
  const host='127.0.0.1:'+req.socket.localPort;

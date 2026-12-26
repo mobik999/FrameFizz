@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: node tools/sync-resources.cjs --check
+      - run: node tools/gen-reels.cjs && git diff --exit-code reels.js
       - run: npm install --no-audit --no-fund
       - run: npm run test:ui
   windows:

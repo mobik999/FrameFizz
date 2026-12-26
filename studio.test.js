@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
+const {readFileSync,existsSync}=require('node:fs');
 const {normalize,defaults,estimate,textVideo,matches,modelList,loadDraft,loadMode,storedDraft,DRAFT_VERSION}=require('./provider');
 const {server,run}=require('./cli');
 const reels=require('./reels');
@@ -31,6 +31,30 @@ test('Режим не выходит за пределы списка',()=>{
  assert.equal(loadMode('3',8),3);assert.equal(loadMode(7,8),7);assert.equal(loadMode(1.5,8),0);
 });
 test('Без localStorage черновик читается как пустой',()=>{assert.equal(storedDraft(),null)});
+
+test('Список статики, Tauri и reels.js не расходятся',()=>{
+ const studioFiles=JSON.parse(readFileSync('studio-files.json','utf8'));
+ for(const file of studioFiles)assert.ok(existsSync(file),'нет файла '+file);
+ const conf=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8'));
+ const expected={};for(const file of studioFiles)expected['../'+file]='studio/'+file;expected['../clips/*.webm']='studio/clips/';
+ assert.deepEqual(conf.bundle.resources,expected,'tauri.conf.json разошёлся со studio-files.json');
+ const fromJson=JSON.parse(readFileSync('reels.json','utf8'));
+ assert.deepEqual(fromJson,reels,'reels.js не соответствует reels.json');
+ assert.ok(readFileSync('reels.js','utf8').includes(JSON.stringify(fromJson,null,2)),'reels.js собран не генератором');
+});
+test('Каталог: id из интерфейса на месте, цены и поля корректны',()=>{
+ const src=readFileSync('catalog.js','utf8');
+ const catalog=JSON.parse(src.slice(src.indexOf('['),src.lastIndexOf(']')+1));
+ assert.ok(catalog.length>100,'каталог подозрительно мал');
+ assert.equal(new Set(catalog.map(m=>m.id)).size,catalog.length,'дубликаты id');
+ for(const m of catalog){assert.ok(Number.isFinite(+m.price)&&+m.price>=0,'цена: '+m.id);assert.ok(m.fields&&Object.keys(m.fields).length>0,'нет полей: '+m.id)}
+ const ids=new Set(catalog.map(m=>m.id));
+ for(const id of ['pixverse-v6:pixel','seedance-2.0:white','gpt-image-2:white'])assert.ok(ids.has(id),'в каталоге нет модели '+id);
+});
+test('Whitelist .gitignore покрывает все файлы студии',()=>{
+ const ignore=readFileSync('.gitignore','utf8').split('\n').map(line=>line.trim());
+ for(const file of JSON.parse(readFileSync('studio-files.json','utf8')))assert.ok(ignore.includes('!/'+file),'.gitignore: нет !/'+file);
+});
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}
 });
