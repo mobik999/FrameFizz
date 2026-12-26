@@ -64,11 +64,17 @@ fn task_problem(body: &[u8]) -> std::result::Result<(), &'static str> {
     let payload: serde_json::Value =
         serde_json::from_slice(body).map_err(|_| "тело запроса — не JSON")?;
     let task = payload.as_object().ok_or("ожидался объект")?;
-    let model = task.get("model").and_then(|v| v.as_str()).unwrap_or_default();
+    let model = task
+        .get("model")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
     if model.trim().is_empty() || model.chars().count() > 200 {
         return Err("model: строка 1..200");
     }
-    let prompt = task.get("prompt").and_then(|v| v.as_str()).unwrap_or_default();
+    let prompt = task
+        .get("prompt")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
     if prompt.trim().is_empty() || prompt.chars().count() > MAX_PROMPT {
         return Err("prompt: строка 1..20000");
     }
@@ -109,9 +115,7 @@ async fn guard(State(host): State<String>, req: Request, next: Next) -> Response
     h.insert("x-xss-protection", HeaderValue::from_static("0"));
     h.insert(
         "permissions-policy",
-        HeaderValue::from_static(
-            "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-        ),
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
     );
     h.insert(
         "cross-origin-opener-policy",
@@ -303,7 +307,8 @@ async fn proxy_rails() {
     let host = listener.local_addr().unwrap().to_string();
     let base = format!("http://{host}");
     let client = Client::builder().no_proxy().build().unwrap();
-    let router = app_with(host.clone(), client.clone(), std::path::Path::new("."), 60);
+    let root = std::path::Path::new(".");
+    let router = app_with(host.clone(), client.clone(), root, 60);
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
 
     let page = client.get(&base).send().await.unwrap();
@@ -313,6 +318,7 @@ async fn proxy_rails() {
     );
     assert_eq!(page.headers()["cross-origin-opener-policy"], "same-origin");
 
+    // тело без prompt должно отбиваться до прокси
     let bad = client
         .post(format!("{base}/plus/api/media/generate"))
         .header("origin", format!("http://{host}"))
@@ -322,7 +328,7 @@ async fn proxy_rails() {
         .send()
         .await
         .unwrap();
-    assert_eq!(bad.status(), 400, "тело без prompt должно отбиваться до прокси");
+    assert_eq!(bad.status(), 400);
 }
 
 #[tokio::test]
@@ -331,7 +337,8 @@ async fn rate_limit_window() {
     let host = listener.local_addr().unwrap().to_string();
     let base = format!("http://{host}");
     let client = Client::builder().no_proxy().build().unwrap();
-    let router = app_with(host, client.clone(), std::path::Path::new("."), 1);
+    let root = std::path::Path::new(".");
+    let router = app_with(host, client.clone(), root, 1);
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
 
     let first = client
@@ -339,14 +346,14 @@ async fn rate_limit_window() {
         .send()
         .await
         .unwrap();
-    assert_ne!(first.status(), 429, "первый запрос в окне должен проходить");
+    assert_ne!(first.status(), 429, "первый проходит");
     let second = client
         .get(format!("{base}/plus/api/media-catalog"))
         .send()
         .await
         .unwrap();
-    assert_eq!(second.status(), 429, "второй запрос при лимите 1 отбивается");
+    assert_eq!(second.status(), 429, "второй отбит");
     assert!(second.headers().contains_key("retry-after"));
     let page = client.get(&base).send().await.unwrap();
-    assert_eq!(page.status(), 200, "статика не должна попадать под лимит");
+    assert_eq!(page.status(), 200, "статика не под лимитом");
 }
