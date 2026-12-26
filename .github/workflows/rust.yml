@@ -38,7 +38,7 @@ jobs:
             git diff
           } > fmt.out 2>&1 || true
           cargo clippy --all-targets --locked --message-format=short 2>&1 \
-            | grep -E '^(error|warning|help|note|  -->|[0-9]+ \|)' > clippy.log || true
+            | grep -vE '^\s*(Downloaded|Compiling|Checking|Finished|Blocking|Updating|Adding)' > clippy.log || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
