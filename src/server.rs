@@ -21,7 +21,10 @@ async fn guard(State(host): State<String>, req: Request, next: Next) -> Response
     }
     let mut response = next.run(req).await;
     let h = response.headers_mut();
-    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    h.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
     h.insert("x-frame-options", HeaderValue::from_static("DENY"));
     h.insert(
         "cross-origin-resource-policy",
