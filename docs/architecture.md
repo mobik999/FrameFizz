@@ -77,7 +77,7 @@
 | `studio-files.json` | единственный список статики |
 | `reels.json` | шаблоны «Вдохновение» |
 | `tools/` | генераторы и анализы: `gen-reels`, `sync-resources`, `scope`, `namespace`, `ui-probe`, `check-contrast` |
-| `studio.test.js`, `core.test.js` | Node-тесты: 24 + 10 |
+| `studio.test.js`, `core.test.js`, `cli.test.js` | Node-тесты: 24 + 10 + 9 |
 | `desktop.test.cjs` | проверка self-test-кодов desktop-сборки |
 
 ## Тестовая пирамида
@@ -88,6 +88,8 @@
 | Ядро | `core.test.js` | цены, черновик, устойчивость к мусору |
 | Модули | `npm run scope` + тест про FF | возврат глобальных имён, потерянные экспорты |
 | HTTP | `studio.test.js` + `cargo test` | 206/304/403/404, CSP, диапазоны |
+| CLI | `cli.test.js` (заглушка `fetch`) | команды, адрес сервиса, код возврата |
+| Покрытие | `npm run coverage:core`, `coverage:gate` | падение покрытия ядра и всего набора |
 | Интерфейс | `npm run test:ui` (jsdom) | страница не поднялась, режимы/поля не отрисовались, #notice и бюджет загрузки |
 | Контраст | `npm run lint:contrast` | текст перестал читаться на фоне (WCAG AA) |
 | Размер | тест бюджета в `studio.test.js` | разметка, код, данные и клипы выросли незаметно |

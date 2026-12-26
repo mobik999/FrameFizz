@@ -11,12 +11,14 @@
   },
   "scripts": {
     "start": "node cli.js serve",
-    "test": "node --test studio.test.js core.test.js",
+    "test": "node --test studio.test.js core.test.js cli.test.js",
     "test:ui": "node tools/ui-probe.cjs",
     "scope": "node tools/scope.cjs",
-    "coverage": "node --test --experimental-test-coverage studio.test.js core.test.js",
+    "coverage": "node --test --experimental-test-coverage studio.test.js core.test.js cli.test.js",
     "lint:contrast": "node tools/check-contrast.cjs",
-    "test:http": "node --test --test-name-pattern=\"Прокси|Сервер отдаёт\" studio.test.js"
+    "test:http": "node --test --test-name-pattern=\"Прокси|Сервер отдаёт\" studio.test.js",
+    "coverage:core": "node --test --experimental-test-coverage --test-coverage-lines=100 core.test.js",
+    "coverage:gate": "node --test --experimental-test-coverage --test-coverage-lines=95 studio.test.js core.test.js cli.test.js"
   },
   "devDependencies": {
     "acorn": "^8.19.2",

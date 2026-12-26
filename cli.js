@@ -3,7 +3,9 @@
 const http=require('node:http');
 const {readFile,stat}=require('node:fs/promises');
 const path=require('node:path');
-const {plus,normalize,estimate,defaults,modelList}=require('./provider');
+// Чистые функции и адрес сервиса живут в core.js: provider.js — браузерный файл,
+// в Node он ничего не экспортирует (require('./provider') вернёт пустой объект).
+const {plus,normalize,estimate,defaults,modelList}=require('./core');
 const reels=require('./reels.json');
 const studioFiles=require('./studio-files.json');
 const publicFiles=new Set([...studioFiles,...reels.map(r=>'clips/'+r.id+'.webm')]);
