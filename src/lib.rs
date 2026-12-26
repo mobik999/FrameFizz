@@ -101,21 +101,23 @@ pub fn valid_job(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::error::Error as StdError;
 
     #[test]
     fn json_error_is_readable() {
         let bad = serde_json::from_str::<Value>("{").unwrap_err();
-        assert_eq!(Error::Json(bad).to_string(), "Некорректный JSON");
-        let bad = serde_json::from_str::<Value>("{").unwrap_err();
-        assert!(Error::Json(bad).source().is_some(), "у JSON-ошибки есть источник");
+        let error = Error::Json(bad);
+        assert_eq!(error.to_string(), "Некорректный JSON");
+        assert!(StdError::source(&error).is_some());
     }
 
     #[test]
     fn message_keeps_its_text() {
         let error = Error::msg("Задайте PLUSVIBE_API_KEY");
         assert_eq!(error.to_string(), "Задайте PLUSVIBE_API_KEY");
-        assert!(error.source().is_none(), "у текстовой ошибки нет источника");
-        assert_eq!(Error::from("короткий текст").to_string(), "короткий текст");
-        assert_eq!(Error::from(String::from("из String")).to_string(), "из String");
+        assert!(StdError::source(&error).is_none());
+        let text = "короткий текст";
+        assert_eq!(Error::from(text).to_string(), text);
+        assert_eq!(Error::from(String::from(text)).to_string(), text);
     }
 }
