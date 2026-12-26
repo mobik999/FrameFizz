@@ -48,6 +48,7 @@ fn main() {
                             "FrameFizz self-test: video" => 11,
                             "FrameFizz self-test: repeat" => 12,
                             "FrameFizz self-test: range" => 13,
+                            "FrameFizz self-test: dialog" => 16,
                             "FrameFizz self-test: script" => 14,
                             _ => return,
                         };

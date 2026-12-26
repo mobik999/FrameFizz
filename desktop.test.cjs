@@ -13,6 +13,7 @@
   video: 'FrameFizz self-test: video',
   repeat: 'FrameFizz self-test: repeat',
   range: 'FrameFizz self-test: range',
+  dialog: 'FrameFizz self-test: dialog',
   script: 'FrameFizz self-test: script',
  };
  let failure = 'gallery';
@@ -44,6 +45,13 @@
   check(document.querySelector('#desk').getAttribute('aria-pressed') === 'true');
   check(document.querySelector('#promptText').value.includes('Два рыжих кота'));
   check(document.querySelector('#mode').value === '0');
+
+  failure = 'dialog';
+  document.querySelector('#provider').click();
+  const popup = document.querySelector('#popup');
+  check(popup.open);
+  popup.querySelector('.dialog-close').click();
+  check(!popup.open);
 
   failure = 'range';
   const response = await fetch('/clips/cats.webm', { headers: { Range: 'bytes=0-20' } });

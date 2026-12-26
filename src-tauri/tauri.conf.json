@@ -12,6 +12,7 @@
       "../studio.css": "studio/studio.css",
       "../catalog.js": "studio/catalog.js",
       "../provider.js": "studio/provider.js",
+      "../studio.js": "studio/studio.js",
       "../scene.js": "studio/scene.js",
       "../reels.js": "studio/reels.js",
       "../timeline.js": "studio/timeline.js",

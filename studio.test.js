@@ -56,6 +56,16 @@ test('Whitelist .gitignore покрывает все файлы студии',()
  const ignore=readFileSync('.gitignore','utf8').split('\n').map(line=>line.trim());
  for(const file of JSON.parse(readFileSync('studio-files.json','utf8')))assert.ok(ignore.includes('!/'+file),'.gitignore: нет !/'+file);
 });
+
+test('Интерфейс без инлайн-кода и без инлайн-стилей (требование CSP)',()=>{
+ const html=readFileSync('index.html','utf8');
+ assert.ok(!html.includes('<style'),'в index.html остался инлайн <style>');
+ assert.equal((html.match(/<script(?![^>]*\bsrc=)/g)||[]).length,0,'в index.html остался инлайн <script>');
+ assert.ok(!/\sstyle="/.test(html),'в index.html остался атрибут style="...');
+ const files=JSON.parse(readFileSync('studio-files.json','utf8'));
+ assert.ok(files.includes('studio.js'),'studio.js не в списке статики');
+ assert.ok(readFileSync('studio.js','utf8').length>10000,'studio.js подозрительно мал');
+});
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}
 });
@@ -67,4 +77,10 @@ test('Сервер отдаёт видео по диапазонам и не р�
  const full=await fetch(base+'/clips/cats.webm');assert.equal(full.status,200);const etag=full.headers.get('etag');assert.ok(etag);
  assert.equal((await fetch(base+'/clips/cats.webm',{headers:{'If-None-Match':etag}})).status,304);
  assert.equal((await fetch(base+'/clips/cats.webm',{method:'HEAD',headers:{Range:'bytes=0-20'}})).status,200);
+ const page=await fetch(base+'/');const csp=page.headers.get('content-security-policy')||'';
+ assert.ok(csp.includes("default-src 'self'"),'нет default-src');
+ assert.ok(csp.includes("script-src 'self'"),'нет script-src');
+ assert.ok(csp.includes("frame-ancestors 'none'"),'нет frame-ancestors');
+ assert.equal(page.headers.get('referrer-policy'),'no-referrer');
+ assert.equal((await fetch(base+'/studio.js')).status,200);
 });

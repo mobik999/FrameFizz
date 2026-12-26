@@ -59,7 +59,7 @@ jobs:
           $app = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $installDir -PassThru
           try {
             if (!$app.WaitForExit(90000)) { throw 'The installed studio did not report a WebView2 result' }
-            if ($app.ExitCode -ne 0) { throw "FrameFizz self-test failed: $($app.ExitCode) (10 gallery, 11 video, 12 repeat, 13 range, 14 scripts, 15 no result)" }
+            if ($app.ExitCode -ne 0) { throw "FrameFizz self-test failed: $($app.ExitCode) (10 gallery, 11 video, 12 repeat, 13 range, 14 scripts, 15 no result, 16 dialog)" }
             Write-Host 'WebView2: 13 videos decoded, first clip played, Repeat, prompt and HTTP range passed.'
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id -Force }

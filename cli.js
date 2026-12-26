@@ -12,6 +12,9 @@ async function handle(req,res){
  const host='127.0.0.1:'+req.socket.localPort;
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+ res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
+ res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('X-XSS-Protection','0');
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return res.writeHead(403).end();
  const file=req.url==='/'?'index.html':req.url.slice(1);
  const head=req.method==='HEAD';

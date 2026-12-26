@@ -3,6 +3,7 @@
   "studio.css",
   "catalog.js",
   "provider.js",
+  "studio.js",
   "scene.js",
   "reels.js",
   "timeline.js"

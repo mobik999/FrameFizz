@@ -3,7 +3,7 @@ use axum::{
     Router,
     body::Bytes,
     extract::{Request, State},
-    http::{HeaderMap, StatusCode, Uri},
+    http::{HeaderMap, HeaderValue, StatusCode, Uri},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -21,12 +21,18 @@ async fn guard(State(host): State<String>, req: Request, next: Next) -> Response
     }
     let mut response = next.run(req).await;
     let h = response.headers_mut();
-    h.insert("x-content-type-options", "nosniff".parse().unwrap());
-    h.insert("x-frame-options", "DENY".parse().unwrap());
+    h.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    h.insert("x-frame-options", HeaderValue::from_static("DENY"));
     h.insert(
         "cross-origin-resource-policy",
-        "same-origin".parse().unwrap(),
+        HeaderValue::from_static("same-origin"),
     );
+    h.insert(
+        "content-security-policy",
+        HeaderValue::from_static("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"),
+    );
+    h.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    h.insert("x-xss-protection", HeaderValue::from_static("0"));
     response
 }
 
