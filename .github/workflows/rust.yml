@@ -82,13 +82,18 @@ jobs:
           set +e
           npm run coverage:core > core-cov.txt 2>&1; core=$?
           npm run coverage:gate > gate-cov.txt 2>&1; gate=$?
-          echo "::error title=cov-codes::core=$core gate=$gate"
+          echo "coverage:core=$core coverage:gate=$gate"
           {
             echo "gate:"
             grep -E '^# (all files|[^ ]+\.(js|cjs))' gate-cov.txt
             grep -E '^(not ok|# (tests|pass|fail))' gate-cov.txt | head -12
-            echo "cli.test.js: $(wc -l < cli.test.js) строк"
           } > cov-summary.txt
+          if [ "$core" -eq 0 ] && [ "$gate" -eq 0 ]; then
+            # всё сошлось — отчёт просто печатаем в лог
+            cat cov-summary.txt
+            exit 0
+          fi
+          echo "::error title=cov-codes::core=$core gate=$gate"
           size=$(wc -c < cov-summary.txt)
           off=0; chunk_no=1
           while [ "$off" -lt "$size" ] && [ "$chunk_no" -le 4 ]; do
@@ -96,7 +101,7 @@ jobs:
             echo "::error title=cov-summary-$chunk_no::${body}"
             off=$((off + 880)); chunk_no=$((chunk_no + 1))
           done
-          [ "$core" -eq 0 ] && [ "$gate" -eq 0 ]
+          exit 1
       - run: npm run test:ui
   windows:
     runs-on: windows-latest
