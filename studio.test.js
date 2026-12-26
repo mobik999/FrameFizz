@@ -81,6 +81,15 @@ test('Доступность и гигиена: один h1, шрифтовой 
   assert.match(line, /uses: [\w.-]+\/[\w.-]+@[0-9a-f]{40}/, 'действие не запинено по SHA: '+line.trim());
  }
 });
+test('Модули: FF — известный глобал, неизвестных свободных имён нет',()=>{
+ const {GLOBALS,analyze}=require('./tools/scope.cjs');
+ assert.ok(GLOBALS.has('FF'),'FF не заведён в известные глобалы: отчёт покажет его как неизвестное');
+ const files=JSON.parse(readFileSync('studio-files.json','utf8')).filter(f=>f.endsWith('.js'));
+ for(const file of files){
+  const free=[...new Set(analyze(readFileSync(file,'utf8')).free.map(item=>item.name))];
+  assert.deepEqual(free,[],file+': неизвестные имена '+free.join(' '));
+ }
+});
 test('Модули: единственное общее имя — FF, глобальных объявлений нет',()=>{
  const {analyze}=require('./tools/scope.cjs');
  const files=JSON.parse(readFileSync('studio-files.json','utf8')).filter(f=>f.endsWith('.js'));

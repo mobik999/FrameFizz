@@ -26,6 +26,8 @@ scrollY scrollTo open close MediaRecorder AudioContext MediaStream MediaSource R
 TextDecoder TextEncoder Uint8Array Float32Array ArrayBuffer module exports require
 undefined NaN Infinity globalThis self top parent frames arguments`
   .split(/\s+/).filter(Boolean));
+// FF — единственное собственное глобальное имя проекта; объявляет его ff.js
+GLOBALS.add('FF');
 
 function analyze(code) {
   const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script' });
