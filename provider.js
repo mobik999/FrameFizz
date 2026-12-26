@@ -6,7 +6,6 @@ for(const [k,g,s] of [
   ['baseline',()=>baseline,v=>{baseline=v}],
   ['values',()=>values,v=>{values=v}],
   ['textModels',()=>textModels,v=>{textModels=v}],
-  ['buildScene',()=>buildScene,v=>{buildScene=v}],
   ['enabled',()=>enabled],
   ['renderModels',()=>renderModels],
   ['priceLabel',()=>priceLabel],
@@ -19,7 +18,7 @@ for(const [k,g,s] of [
 ])Object.defineProperty(globalThis.FF,k,{get:g,set:s,enumerable:true,configurable:true});
 // UI-часть провайдера: подключение ключа, список моделей, поля настроек, задача генерации.
 // Чистые функции живут в core.js и берутся отсюда как FF.*.
-let baseline,values={},textModels=[],buildScene=null;
+let baseline,values={},textModels=[];
 function enabled(k){return FF.matches(FF.active?.params?.[k]?.availableWhen,values)}
 function renderModels(){
  const [,kind,...rules]=FF.modes[FF.mode],q=FF.$('search').value.trim().toLowerCase();
@@ -44,7 +43,7 @@ function renderFields(keep=false){
  FF.$('generate').textContent=FF.mode<=4?'Создать видео':FF.mode<=6?'Создать фото':'Создать';
  FF.$('info').textContent=FF.active?.id||'Нет доступных моделей. Измените поиск или режим.';
  FF.$('rate').textContent='';FF.$('source').textContent=FF.key?`Каталог: ${new URL(FF.origin).hostname} · ${FF.catalog.length} медиа. Итоговую цену определяет сервис.`:'Локальный прайс · 29.11.2026. Подключите ключ для обновления.';
- if(!FF.active){FF.$('advanced').open=true;FF.renderRefs();document.dispatchEvent(new Event('studio-settings'));return}
+ if(!FF.active){FF.$('advanced').open=true;FF.renderRefs();FF.emit('settings');return}
  const prefs=FF.draft.opts[FF.mode+':'+FF.active.id]??={};
  const base=FF.defaults(FF.active,FF.mode);
  if(!keep){values={...base};for(const [k,options] of Object.entries(FF.active.fields))if(options.some(o=>o[0]===prefs[k]))values[k]=prefs[k]}
@@ -78,7 +77,7 @@ function renderFields(keep=false){
   }
  }
  FF.renderRefs();FF.$('rate').textContent=priceLabel();
- document.dispatchEvent(new Event('studio-settings'));
+ FF.emit('settings');
 }
 function task(){
  if(!FF.active)throw Error('Выберите модель');
@@ -96,7 +95,7 @@ function task(){
   }catch(e){const d=input.closest('details');if(d)d.open=true;input.focus();throw e}
  }
  const data={model:FF.active.id,prompt:FF.$('promptText').value.trim(),opts};
- if(buildScene)buildScene(data);return data;
+ FF.hooks.scene?.build(data);return data;
 }
 function emptyPreview(){
  const area=FF.$('screen');area.replaceChildren();const item=FF.mode===0&&FF.reels.find(x=>x.id===FF.draft.reel);

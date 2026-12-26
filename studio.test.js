@@ -102,9 +102,21 @@ test('Модули: единственное общее имя — FF, глоб�
   assert.deepEqual(outside,[],file+': свободные имена вне FF: '+outside.join(' '));
  }
  // каждый FF.x, который кто-то читает или пишет, обязан быть в чьём-то мосте
+ // (или заведён в ff.js: FF.hooks, FF.on, FF.emit)
  const all=new Set([...bridges.values()].flat());
+ for(const m of readFileSync('ff.js','utf8').matchAll(/\bFF\.([A-Za-z_$][\w$]*)\s*=/g))all.add(m[1]);
  const missing=[...used].filter(name=>!all.has(name));
  assert.deepEqual(missing,[],'читается, но никем не экспортируется: '+missing.join(' '));
+});
+test('Связи модулей явные: хуки и шина вместо скрытых мутаций',()=>{
+ const ff=readFileSync('ff.js','utf8'),provider=readFileSync('provider.js','utf8'),scene=readFileSync('scene.js','utf8');
+ assert.match(ff,/FF\.hooks\s*=\s*\{\}/,'ff.js не заводит FF.hooks');
+ assert.match(ff,/FF\.on\s*=/,'ff.js не заводит FF.on');
+ assert.match(scene,/FF\.hooks\.scene=\{build:/,'scene.js не регистрирует хук сцены');
+ assert.match(scene,/FF\.on\('settings'/,'scene.js не подписан на FF.on(settings)');
+ assert.match(provider,/FF\.hooks\.scene\?\.build\(/,'provider.js не зовёт хук сцены');
+ assert.ok(!/buildScene/.test(provider),'в provider.js остался изменяемый слот buildScene');
+ assert.ok(!/studio-settings/.test(ff+provider+scene),'осталось событие document studio-settings');
 });
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}

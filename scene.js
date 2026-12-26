@@ -177,15 +177,15 @@ function character(role){
  }
  draw();
 }
-FF.buildScene=data=>{
+FF.hooks.scene={build:data=>{
  if(FF.mode===6&&pending&&data.prompt.includes('FIVE views')&&(data.opts.input_urls?.length||Number(!!data.opts.image_url))!==pending.files.length)throw Error('Добавьте ссылки на все выбранные фото в порядке выбора.');
  if(FF.mode!==3||!current)return;
  if(roles.some(r=>!r.look||!r.name.trim()))throw Error('Укажите роль и выберите образ для каждого персонажа.');
  const refs=data.opts.input_urls||data.opts.reference_image_urls||[data.opts.image_url].filter(Boolean);
  if(refs.length!==roles.length||data.opts.input_urls&&data.opts.image_url)throw Error('Укажите по одной ссылке на образ в порядке карточек. Для нескольких ролей используйте одно поле списка.');
  data.prompt+='\n'+roles.map((r,i)=>`Образ ${i+1}: ${r.name.trim()}.`).join('\n');
-};
-document.addEventListener('studio-settings',renderScene);
+}};
+FF.on('settings',renderScene);
 function apply(asset){
  const saved=recipes.get(asset);const prompt=saved?.text||'Замени главного героя видео персонажем с фотографии. Сохрани движение, темп, свет, фон и положение камеры.';
  if(FF.draft.texts[3]?.trim()&&FF.draft.texts[3]!==prompt&&!confirm('Заменить текущий промпт текстом шаблона?'))return;

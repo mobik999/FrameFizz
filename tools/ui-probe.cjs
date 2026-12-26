@@ -87,6 +87,8 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
   });
   const report = {
     leaks,
+    // сцена обязана зарегистрировать свой хук: без него в режимах 3/6 промпт уйдёт недописанным
+    hooks: (() => { try { return typeof window.FF.hooks.scene.build === 'function'; } catch { return false; } })(),
     modes: $('mode')?.options.length ?? -1,
     models: $('model')?.options.length ?? -1,
     fields: window.document.querySelectorAll('#settings select, #settings input').length,
@@ -128,7 +130,7 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     report.modesOk = `${ok}/${select?.options.length ?? 0}`;
     report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length;
   } else {
-    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length;
+    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks;
   }
   dom.window.close();
   return report;
@@ -157,6 +159,7 @@ const CASES = [
     console.log(`     режимов=${r.modes} моделей=${r.models} полей=${r.fields}${r.modesOk ? ' переключено=' + r.modesOk : ''}${r.timeline === undefined ? '' : ' таймлайн=' + (r.timeline ? 'открыт' : 'закрыт')}`);
     if (r.errors.length) console.log('     ошибка: ' + r.errors[0].replace(/\s+/g, ' ').slice(0, 150));
     if (r.leaks.length) console.log('     глобальные имена просочились: ' + r.leaks.join(' '));
+    if (r.hooks === false) console.log('     хук сцены FF.hooks.scene.build не зарегистрирован');
   }
   console.log(`итог: ${results.filter(r => r.alive).length}/${results.length} сценариев живы`);
   app.close();
