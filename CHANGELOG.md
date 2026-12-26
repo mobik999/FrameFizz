@@ -1,0 +1,42 @@
+# Changelog
+
+Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
+
+## [0.3.0] — 2026-12-26
+
+Первый релиз, где архитектура фронтенда догнала функциональность. Публичного релиза 0.2.0 не было: версия в `package.json` отставала от `Cargo.toml`.
+
+### Изменено
+
+- **Инлайн-код вынесен.** `index.html` — 3.6 КБ разметки вместо 31.9 КБ: стили переехали в `studio.css`, скрипт — в `studio.js`. Это позволило включить CSP.
+- **Одно глобальное имя.** Было ~120 глобальных переменных (`catalog`, `draft`, `selected`, `$`, `el`, …), стало одно — `FF`. Каждый файл — IIFE, наружу отдаёт только нужное, доступ через аксессоры (`FF.draft`, `FF.setMode`). `timeline.js` и `scene.js` наружу не отдают ничего.
+- **`provider.js` разделён.** Чистое ядро (`core.js`): `normalize`, `estimate`, `defaults`, `matches`, `modelList`, `loadDraft`, `loadMode`, `storedDraft`, `DRAFT_VERSION` — без DOM и сети, покрыто тестами в Node. UI-часть осталась в `provider.js`.
+- **Связи модулей явные.** Вместо изменяемого слота `buildScene` и события `document 'studio-settings'` — `FF.hooks.scene.build` и `FF.on('settings')`/`FF.emit('settings')`.
+- **`reels.json` — единственный источник шаблонов.** `reels.js` собирается `node tools/gen-reels.cjs`; тест падает, если файл отличается от JSON.
+- **Один список статики.** `studio-files.json` читают тесты, `cli.js`, `src/server.rs` (`include_str!`) и `tauri.conf.json` (`tools/sync-resources.cjs`).
+
+### Безопасность
+
+- CSP без `unsafe-inline`: `default-src 'self'` и точечные исключения для `blob:`/`data:` у медиа.
+- `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0` — одинаково в Node и Rust.
+- Ключ не попадает в `localStorage`/URL; тест это фиксирует.
+- `valid_job`: id задачи ограничен 64 символами и алфавитом `[A-Za-z0-9_-]`.
+
+### Доступность и стиль
+
+- Один `<h1>` вместо `<strong>`, иконка помечена `aria-hidden`.
+- Системный шрифтовой стек вместо единственного шрифта без fallback.
+- Остался один `!important` — целевой, для `[hidden]`.
+
+### Инфраструктура
+
+- CI: три джобы (Linux, Windows, desktop-сборка Tauri), все `uses:` запинены по SHA, добавлены `cargo fmt --check` и `cargo clippy -- -D warnings`, кэш cargo/npm, `concurrency: cancel-in-progress`.
+- `npm test` — 26 тестов, `npm run test:ui` — jsdom-проба из 8 сценариев, `npm run scope` — статический анализ «нет глобальных имён».
+- `acorn` в devDependencies (только для анализатора), `package-lock.json` в репозитории, CI ставит зависимости через `npm ci`.
+
+### Известные ограничения 0.3.0
+
+- Windows-установщик не подписан.
+- Второй запуск `.exe` не поднимает второй сервер, но сообщение об ошибке уходит в stderr и в GUI не видно.
+- Экспорт монтажа требует `MediaRecorder` (Edge/Chrome/WebView2).
+- Автоматического распознавания лиц нет; замена персонажа работает по указанным пользователем ссылкам.

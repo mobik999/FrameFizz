@@ -40,3 +40,13 @@
 !/studio.js
 !/ff.js
 !/core.js
+!/SECURITY.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/docs/
+!/docs/*.md
+!/.editorconfig
+!/master-plan.md
+!/design-architecture-review.md
+!/metrics.md
+!/scan-report.md
