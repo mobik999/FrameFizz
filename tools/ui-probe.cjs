@@ -11,7 +11,7 @@ const path = require('node:path');
 
 const rootArg = process.argv.indexOf('--root');
 const root = rootArg > -1 ? path.resolve(process.argv[rootArg + 1]) : null;
-const PUBLIC = ['index.html', 'studio.css', 'catalog.js', 'provider.js', 'scene.js',
+const PUBLIC = ['index.html', 'ff.js', 'studio.css', 'catalog.js', 'provider.js', 'scene.js',
   'reels.js', 'timeline.js', 'studio.js', 'clips/cats.webm'];
 const TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webm': 'video/webm'};
 

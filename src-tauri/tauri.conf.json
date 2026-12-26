@@ -8,6 +8,7 @@
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
     "resources": {
+      "../ff.js": "studio/ff.js",
       "../index.html": "studio/index.html",
       "../studio.css": "studio/studio.css",
       "../catalog.js": "studio/catalog.js",

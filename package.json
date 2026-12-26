@@ -3,8 +3,20 @@
   "private": true,
   "version": "0.3.0",
   "description": "Локальная видеостудия с облачными моделями",
-  "engines": { "node": ">=22" },
-  "bin": { "framefizz": "cli.js" },
-  "scripts": { "start": "node cli.js serve", "test": "node --test studio.test.js", "test:ui": "node tools/ui-probe.cjs" },
-  "devDependencies": { "jsdom": "^31.3.0" }
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "framefizz": "cli.js"
+  },
+  "scripts": {
+    "start": "node cli.js serve",
+    "test": "node --test studio.test.js",
+    "test:ui": "node tools/ui-probe.cjs",
+    "scope": "node tools/scope.cjs"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2",
+    "jsdom": "^31.3.0"
+  }
 }
