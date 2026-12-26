@@ -50,7 +50,7 @@ npm start
 
 ```sh
 npm test                 # 44 теста: данные, HTTP-матрица, модули, ядро
-npm run test:ui          # jsdom-проба: 9 сценариев интерфейса
+npm run test:ui          # jsdom-проба: 11 сценариев интерфейса
 npm run test:http        # только HTTP-матрица: прокси, лимит частоты, диапазоны
 npm run lint:contrast    # контраст 15 пар «текст на фоне» по WCAG AA
 npm run scope            # статический анализ: свободные имена только FF
