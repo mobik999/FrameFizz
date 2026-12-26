@@ -246,6 +246,8 @@ async fn offline_contracts() {
             .contains("--confirm-paid")
     );
     assert!(!valid_job("../job"));
+    assert!(!valid_job(&"a".repeat(65)));
+    assert!(valid_job(&"a".repeat(64)));
     let sample = json!({"models":[{"model":"pixverse-v6:pixel","params":[{"key":"mode","options":["image-to-video","text-to-video"]}]}]});
     assert_eq!(
         prepare(&sample, &json!("test")).unwrap()["opts"]["mode"],

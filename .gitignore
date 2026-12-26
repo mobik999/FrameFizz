@@ -30,3 +30,5 @@
 !/.github/workflows/
 !/.github/workflows/rust.yml
 !/desktop.test.cjs
+!/tools/
+!/tools/*.cjs

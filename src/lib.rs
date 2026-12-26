@@ -9,6 +9,7 @@ pub fn reels() -> Vec<Value> {
 }
 pub fn valid_job(id: &str) -> bool {
     !id.is_empty()
+        && id.len() <= 64
         && id
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))

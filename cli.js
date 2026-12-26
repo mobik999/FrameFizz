@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const http=require('node:http');
-const {readFile}=require('node:fs/promises');
+const {readFile,stat}=require('node:fs/promises');
 const path=require('node:path');
 const {plus,normalize,estimate,defaults,modelList}=require('./provider');
 const reels=require('./reels');
@@ -13,16 +13,22 @@ async function handle(req,res){
  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return res.writeHead(403).end();
  const file=req.url==='/'?'index.html':req.url.slice(1);
- if(req.method==='GET'&&publicFiles.has(file)){
-  const data=await readFile(path.join(__dirname,file));
-  res.setHeader('Content-Type',types[path.extname(file)]);
-  const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+ const head=req.method==='HEAD';
+ if((req.method==='GET'||head)&&publicFiles.has(file)){
+  const full=path.join(__dirname,file);
+  let data,info;
+  try{[data,info]=await Promise.all([readFile(full),stat(full)])}catch{return res.writeHead(500).end()}
+  const etag='"'+info.size.toString(16)+'-'+Math.floor(info.mtimeMs).toString(16)+'"';
+  const cache={'ETag':etag,'Last-Modified':info.mtime.toUTCString(),'Cache-Control':'no-cache','Accept-Ranges':'bytes'};
+  const range=head?null:req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
   if(range&&file.endsWith('.webm')){
    const start=+range[1],end=range[2]?Math.min(+range[2],data.length-1):data.length-1;
    if(start>end)return res.writeHead(416).end();
-   return res.writeHead(206,{'Accept-Ranges':'bytes','Content-Range':`bytes ${start}-${end}/${data.length}`,'Content-Length':end-start+1}).end(data.subarray(start,end+1));
+   return res.writeHead(206,{...cache,'Content-Type':types[path.extname(file)],'Content-Range':`bytes ${start}-${end}/${data.length}`,'Content-Length':end-start+1}).end(data.subarray(start,end+1));
   }
-  return res.writeHead(200,{'Content-Length':data.length,'Accept-Ranges':'bytes'}).end(data);
+  if(req.headers['if-none-match']===etag)return res.writeHead(304,{'ETag':etag,'Cache-Control':'no-cache'}).end();
+  res.writeHead(200,{...cache,'Content-Type':types[path.extname(file)],'Content-Length':data.length});
+  return head?res.end():res.end(data);
  }
  const catalog=req.method==='GET'&&req.url==='/plus/api/media-catalog';
  const submit=req.method==='POST'&&req.url==='/plus/api/media/generate';
@@ -39,7 +45,7 @@ async function handle(req,res){
   body=Buffer.concat(chunks);headers['Content-Type']='application/json';
  }
  const r=await fetch(plus+req.url.slice(5),{headers,body,method:req.method,redirect:'error',signal:AbortSignal.timeout(85000)});
- const response=await r.text();res.writeHead(r.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(response);
+ const response=await r.text();res.writeHead(r.status,{'Content-Type':r.headers.get('content-type')||'application/json','Cache-Control':'no-store'}).end(response);
 }
 function server(){return http.createServer((req,res)=>handle(req,res).catch(()=>res.writeHead(502).end()))}
 async function api(route,body){

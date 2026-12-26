@@ -1,9 +1,10 @@
 {
   "name": "framefizz",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Локальная видеостудия с облачными моделями",
   "engines": { "node": ">=22" },
   "bin": { "framefizz": "cli.js" },
-  "scripts": { "start": "node cli.js serve", "test": "node --test studio.test.js" }
+  "scripts": { "start": "node cli.js serve", "test": "node --test studio.test.js", "test:ui": "node tools/ui-probe.cjs" },
+  "devDependencies": { "jsdom": "^31.3.0" }
 }

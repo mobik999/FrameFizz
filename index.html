@@ -49,8 +49,10 @@ function show(title,...nodes){$('heading').textContent=title;$('content').replac
 function field(name,input){const label=el('label',name);label.append(input);return label}
 const modes=[['Текст → Видео','видео'],['Фото → Видео','видео','image_url|first_frame_url|input_urls'],['Видео → Видео','видео','video_url|reference_video_urls'],['Замена персонажа · Фото + Видео','видео','image_url|input_urls|reference_image_urls|reference_image','video_url|reference_video_urls'],['Первый и последний кадр','видео','end_image_url|last_frame_url'],['Текст → Фото','изображение'],['Фото → Фото','изображение','image_url|input_urls|reference_image'],...Array.from(new Set(catalog.map(m=>m.type))).filter(t=>!['видео','изображение'].includes(t)).map(t=>[t,t])];
 const names={tier:'Тариф',input:'Тип входа',web_search:'Поиск в интернете',multi_clip:'Несколько сцен',video_input:'Исходное видео',duration:'Длительность, с',resolution:'Разрешение',aspect_ratio:'Формат кадра',quality:'Качество',generate_audio:'Создавать звук',audio:'Звук',mode:'Режим',size:'Размер',image_url:'Ссылка на фото',video_url:'Ссылка на видео',audio_url:'Ссылка на звук',negative_prompt:'Исключить',input_urls:'Ссылки на материалы',seed:'Seed',num_images:'Число изображений',style:'Стиль',camera_move:'Камера'};
-const assets=[],draft=JSON.parse(localStorage.getItem('frame1')||'{"models":{},"texts":{},"opts":{}}');let selected,active,agent=false,key='',origin='https://plusvibeapi.ru',chatModel='',mode=Number(draft.mode||0);
+const assets=[],draft=loadDraft(storedDraft());let selected,active,agent=false,key='',origin='https://plusvibeapi.ru',chatModel='',mode=loadMode(draft.mode,modes.length);
 function persist(){try{localStorage.setItem('frame1',JSON.stringify(draft))}catch{note('Не удалось сохранить черновик')}}
+addEventListener('error',e=>{try{note('Сбой: '+(e.message||'ошибка скрипта'))}catch{}});
+addEventListener('unhandledrejection',e=>{try{note('Сбой: '+((e.reason&&e.reason.message)||'неизвестная ошибка'))}catch{}});
 const refDrafts=new Map();
 const roleNames={first_frame_url:'Первый кадр',last_frame_url:'Последний кадр',end_image_url:'Последний кадр',reference_video_urls:'Видео',reference_audio_urls:'Аудио',reference_image_url:'Фото',image_url:'Фото',video_url:'Видео',audio_url:'Аудио',input_urls:'Материалы',mask_url:'Маска',target_audio_url:'Целевое аудио',first_clip_url:'Первый клип'};
 function parseLinks(k,text){
@@ -126,7 +128,7 @@ function soundSwitch(key,select){
  control.onclick=()=>{select.selectedIndex=1-select.selectedIndex;select.dispatchEvent(new Event('change',{bubbles:true}));sync()};
  select.hidden=true;sync();return control;
 }
-function setMode(i){mode=i;draft.mode=i;$('mode').value=String(i);$('search').value='';$('notice').textContent='';$('promptText').value=draft.texts[i]||'';renderModels();persist();if(!selected)emptyPreview()}
+function setMode(i){if(!modes[i])i=0;mode=i;draft.mode=i;$('mode').value=String(i);$('search').value='';$('notice').textContent='';$('promptText').value=draft.texts[i]||'';renderModels();persist();if(!selected)emptyPreview()}
 modes.forEach(([label],i)=>$('mode').add(new Option(label,i)));$('mode').onchange=e=>setMode(+e.target.value);$('search').oninput=renderModels;$('model').onchange=()=>{draft.models[mode]=$('model').value;persist();renderFields()};$('promptText').oninput=()=>{draft.texts[mode]=$('promptText').value;persist()};initProvider();setMode(mode);
 function write(text){$('promptText').value=text;$('promptText').oninput()}
 let assetFilter='all';

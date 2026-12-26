@@ -53,7 +53,23 @@ function modelList(data){
  if(!Array.isArray(data?.data))throw Error('Сервис не вернул список моделей');
  return [...new Set(data.data.map(x=>x?.id).filter(x=>typeof x==='string'&&x.trim()))];
 }
-if(typeof module!=='undefined')module.exports={normalize,estimate,defaults,textVideo,matches,modelList,plus};
+const DRAFT_VERSION=1;
+function loadDraft(raw){
+ const empty={v:DRAFT_VERSION,models:{},texts:{},opts:{}};
+ let saved;try{saved=JSON.parse(raw||'null')}catch{return empty}
+ if(!saved||typeof saved!=='object'||Array.isArray(saved))return empty;
+ const draft={v:DRAFT_VERSION,models:{},texts:{},opts:{}};
+ for(const k of ['models','texts','opts']){const v=saved[k];if(v&&typeof v==='object'&&!Array.isArray(v))draft[k]=v}
+ if(Array.isArray(saved.stars))draft.stars=saved.stars;
+ if(typeof saved.reel==='string')draft.reel=saved.reel;
+ if(saved.mode!==undefined)draft.mode=saved.mode;
+ return draft;
+}
+function loadMode(value,count){const n=Number(value);return Number.isInteger(n)&&n>=0&&n<count?n:0}
+function storedDraft(){
+ try{return typeof localStorage==='undefined'?null:localStorage.getItem('frame1')}catch{return null}
+}
+if(typeof module!=='undefined')module.exports={normalize,estimate,defaults,textVideo,matches,modelList,loadDraft,loadMode,storedDraft,DRAFT_VERSION,plus};
 let baseline,values={},textModels=[],buildScene=null;
 function enabled(k){return matches(active?.params?.[k]?.availableWhen,values)}
 function renderModels(){
