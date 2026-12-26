@@ -43,6 +43,20 @@
 5. `FF.review` показывает диалог подтверждения: модель, текст, цена, получатель. Никакой отправки без нажатия.
 6. `fetch('/plus/api/...')` → локальный прокси → PlusVibe. Ключ в заголовке `Authorization`, в хранилище не попадает.
 
+## Прокси: контракт и защита
+
+Локальный сервер (Node `cli.js` и Rust `src/server.rs` ведут себя одинаково) стоит между студией и провайдером, поэтому все проверки входа живут здесь, а не в браузере:
+
+| Проверка | Ответ | Зачем |
+|---|---|---|
+| `Origin` не совпадает с хостом или `Content-Type` не `application/json` | `403` | чужая страница в браузере не отправит запрос от вашего имени |
+| тело > 1 МБ или не JSON | `400` до прокси | не тащим мусор к провайдеру |
+| нет `model`/`prompt`/`opts` нужных типов (`prompt` ≤ 20 000, `opts` ≤ 100 КБ) | `400` | ранний и понятный отказ вместо ошибки провайдера |
+| больше 60 запросов в минуту на процесс | `429` + `Retry-After` | защита от цикла в интерфейсе и от случайного счёта |
+| путь не из `/plus/*` | обычная статика с `ETag` | лимит частоты не задевает загрузку файлов |
+
+Заголовки ответа статики: `Content-Security-Policy` без `unsafe-inline`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy` (камера, микрофон, геолокация, платежи, USB запрещены), `Cross-Origin-Opener-Policy: same-origin`.
+
 ## Поток «монтаж»
 
 `assets` (blob-ссылки текущей вкладки) → «В монтаж» → `timeline.js` держит список клипов → экспорт: canvas + `MediaRecorder` + `AudioContext` → файл скачивается `URL.createObjectURL` и ссылка освобождается.
@@ -62,8 +76,8 @@
 | `src-tauri/` | desktop-обёртка: окно, порт 8792, self-test WebView2 |
 | `studio-files.json` | единственный список статики |
 | `reels.json` | шаблоны «Вдохновение» |
-| `tools/` | генераторы и анализы: `gen-reels`, `sync-resources`, `scope`, `namespace`, `ui-probe` |
-| `studio.test.js`, `core.test.js` | Node-тесты (26) |
+| `tools/` | генераторы и анализы: `gen-reels`, `sync-resources`, `scope`, `namespace`, `ui-probe`, `check-contrast` |
+| `studio.test.js`, `core.test.js` | Node-тесты: 24 + 10 |
 | `desktop.test.cjs` | проверка self-test-кодов desktop-сборки |
 
 ## Тестовая пирамида
@@ -74,5 +88,7 @@
 | Ядро | `core.test.js` | цены, черновик, устойчивость к мусору |
 | Модули | `npm run scope` + тест про FF | возврат глобальных имён, потерянные экспорты |
 | HTTP | `studio.test.js` + `cargo test` | 206/304/403/404, CSP, диапазоны |
-| Интерфейс | `npm run test:ui` (jsdom) | страница не поднялась, режимы/поля не отрисовались |
+| Интерфейс | `npm run test:ui` (jsdom) | страница не поднялась, режимы/поля не отрисовались, #notice и бюджет загрузки |
+| Контраст | `npm run lint:contrast` | текст перестал читаться на фоне (WCAG AA) |
+| Размер | тест бюджета в `studio.test.js` | разметка, код, данные и клипы выросли незаметно |
 | Desktop | `desktop.test.cjs` + CI-джоба | self-test WebView2: видео, диалог, диапазоны |

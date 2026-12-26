@@ -97,6 +97,16 @@ test('Модули: FF — известный глобал, неизвестны
   assert.deepEqual(free,[],file+': неизвестные имена '+free.join(' '));
  }
 });
+test('Документация: команды в README существуют, ссылки ведут на файлы',()=>{
+ const readme=readFileSync('README.md','utf8');
+ const pkg=JSON.parse(readFileSync('package.json','utf8'));
+ const commands=[...readme.matchAll(/npm (?:run )?([a-z][a-z:-]*)/g)].map(m=>m[1]);
+ for(const name of new Set(commands)){
+  assert.ok(pkg.scripts[name]||['start','test','ci','i'].includes(name),'README упоминает команду без скрипта: npm run '+name);
+ }
+ const links=[...readme.matchAll(/`((?:docs\/)?[A-Za-z0-9_-]+\.(?:md|cjs|js|json))`/g)].map(m=>m[1]);
+ for(const file of new Set(links)) assert.ok(existsSync(file),'README ссылается на отсутствующий файл: '+file);
+});
 test('Десктопный self-test: канал отчёта не перебивается продуктом',()=>{
  const files=JSON.parse(readFileSync('studio-files.json','utf8')).filter(f=>f.endsWith('.js'));
  for(const file of files){
