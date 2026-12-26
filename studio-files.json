@@ -7,5 +7,6 @@
   "studio.js",
   "scene.js",
   "reels.js",
+  "core.js",
   "timeline.js"
 ]

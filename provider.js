@@ -2,84 +2,29 @@
 'use strict';
 // мост в общее пространство FF (ff.js): глобальных объявлений в файле нет
 globalThis.FF=globalThis.FF||{};
-for(const [k,g,s] of [['plus',()=>plus],['kinds',()=>kinds],['isLink',()=>isLink],['matches',()=>matches],['normalize',()=>normalize],['estimate',()=>estimate],['defaults',()=>defaults],['textVideo',()=>textVideo],['modelList',()=>modelList],['DRAFT_VERSION',()=>DRAFT_VERSION],['loadDraft',()=>loadDraft],['loadMode',()=>loadMode],['storedDraft',()=>storedDraft],['baseline',()=>baseline,v=>{baseline=v}],['values',()=>values,v=>{values=v}],['textModels',()=>textModels,v=>{textModels=v}],['buildScene',()=>buildScene,v=>{buildScene=v}],['enabled',()=>enabled],['renderModels',()=>renderModels],['priceLabel',()=>priceLabel],['renderFields',()=>renderFields],['task',()=>task],['emptyPreview',()=>emptyPreview],['endpoint',()=>endpoint],['connect',()=>connect],['initProvider',()=>initProvider]])Object.defineProperty(globalThis.FF,k,{get:g,set:s,enumerable:true,configurable:true});
-const plus='https://plusvibeapi.ru';
-const kinds={video:'видео',image:'изображение',audio:'аудио',music:'музыка','3d':'3D'};
-const isLink=k=>/_urls?$|^imageUrls$/.test(k);
-function matches(when,values){
- return Object.entries(when||{}).every(([k,allowed])=>[allowed].flat().some(v=>String(v)===String(values[k])));
-}
-function normalize(data){
- if(!Array.isArray(data?.models))throw Error('Нет медиакаталога');
- const result=[];
- for(const m of data.models){
-  if(!m?.model||!Object.hasOwn(kinds,m.kind)||!Array.isArray(m.params))continue;
-  const params=Object.create(null),fields=Object.create(null);
-  for(const p of m.params){
-   if(!p||!/^\w+$/.test(p.key)||['__proto__','prototype','constructor'].includes(p.key))continue;
-   const choices=p.type==='bool'?['true','false']:Array.isArray(p.options)?p.options:[];
-   params[p.key]=p;
-   fields[p.key]=choices.map((v,i)=>[String(v),String(p.optionLabels?.[i]??(p.type==='bool'?(String(v)==='true'?'Да':'Нет'):v)),String(v)===String(p.default)]);
-  }
-  const id=m.variants?.[0]?.addressAs||m.model;
-  result.push({id,label:m.label||id,type:kinds[m.kind],fields,params,unit:m.unit,price:m.priceUnavailable||data.pricesArePlaceholder?null:m.fromRub,tiers:data.pricesArePlaceholder?[]:m.tiers,disabled:!!(m.displayOnly||m.generationAvailable===false||(m.kind==='video'&&data.videoDisabled)),reason:m.unavailableReason});
- }
- if(!result.length)throw Error('Не удалось прочитать модели. Проверьте формат каталога.');
- return result;
-}
-function estimate(m,values){
- if(!m||m.disabled)return null;
- const tier=m.tiers?.find(t=>t.when&&matches(t.when,values));
- const price=Number(tier?.priceRub??m.price);
- if(!(price>0&&Number.isFinite(price)))return null;
- let n=1;
- if(m.unit==='за секунду'&&tier?.when.duration==null)n=Number(values.duration);
- else if(m.unit==='за изображение')n=Number(values.num_images||1);
- else if(!['за секунду','за ролик','за файл','за трек','за апскейл','за модель'].includes(m.unit))return null;
- return n>0&&Number.isFinite(n*price)?{rub:Math.round(n*price*100)/100,matched:!!tier}:null;
-}
-function defaults(m,i){
- const values={};
- for(const [k,a] of Object.entries(m.fields)){
-  const v=a.find(x=>x[2])?.[0]??m.params?.[k]?.default??a[0]?.[0];
-  if(v!==undefined)values[k]=String(v);
- }
- const choices=[['text-to-video','TEXT_2_VIDEO'],['image-to-video','first-frame-to-video'],['video-edit','edit','video'],['reference-to-video','image-to-video'],['transition','first-last-frame-to-video'],['text-to-image'],['image-to-image']][i]||[];
- for(const k of ['input','generationType','mode','video_input']){
-  const val=(k==='video_input'?[i===3||i===2?'with-video':'without-video']:choices).find(v=>m.fields[k]?.some(x=>x[0]===v));
-  if(val)values[k]=val;
- }
- if(m.id==='pixverse-v6:pixel'&&i===0)Object.assign(values,{duration:'5',quality:'720p',multi_clip:'false',audio:'false',aspect_ratio:'9:16'});
- return values;
-}
-function textVideo(m){return ['mode','input','generationType'].some(k=>m.fields[k]?.some(([v])=>['text-to-video','TEXT_2_VIDEO'].includes(v)))}
-function modelList(data){
- if(!Array.isArray(data?.data))throw Error('Сервис не вернул список моделей');
- return [...new Set(data.data.map(x=>x?.id).filter(x=>typeof x==='string'&&x.trim()))];
-}
-const DRAFT_VERSION=1;
-function loadDraft(raw){
- const empty={v:DRAFT_VERSION,models:{},texts:{},opts:{}};
- let saved;try{saved=JSON.parse(raw||'null')}catch{return empty}
- if(!saved||typeof saved!=='object'||Array.isArray(saved))return empty;
- const draft={v:DRAFT_VERSION,models:{},texts:{},opts:{}};
- for(const k of ['models','texts','opts']){const v=saved[k];if(v&&typeof v==='object'&&!Array.isArray(v))draft[k]=v}
- if(Array.isArray(saved.stars))draft.stars=saved.stars;
- if(typeof saved.reel==='string')draft.reel=saved.reel;
- if(saved.mode!==undefined)draft.mode=saved.mode;
- return draft;
-}
-function loadMode(value,count){const n=Number(value);return Number.isInteger(n)&&n>=0&&n<count?n:0}
-function storedDraft(){
- try{return typeof localStorage==='undefined'?null:localStorage.getItem('frame1')}catch{return null}
-}
-if(typeof module!=='undefined')module.exports={normalize,estimate,defaults,textVideo,matches,modelList,loadDraft,loadMode,storedDraft,DRAFT_VERSION,plus};
+for(const [k,g,s] of [
+  ['baseline',()=>baseline,v=>{baseline=v}],
+  ['values',()=>values,v=>{values=v}],
+  ['textModels',()=>textModels,v=>{textModels=v}],
+  ['buildScene',()=>buildScene,v=>{buildScene=v}],
+  ['enabled',()=>enabled],
+  ['renderModels',()=>renderModels],
+  ['priceLabel',()=>priceLabel],
+  ['renderFields',()=>renderFields],
+  ['task',()=>task],
+  ['emptyPreview',()=>emptyPreview],
+  ['endpoint',()=>endpoint],
+  ['connect',()=>connect],
+  ['initProvider',()=>initProvider],
+])Object.defineProperty(globalThis.FF,k,{get:g,set:s,enumerable:true,configurable:true});
+// UI-часть провайдера: подключение ключа, список моделей, поля настроек, задача генерации.
+// Чистые функции живут в core.js и берутся отсюда как FF.*.
 let baseline,values={},textModels=[],buildScene=null;
-function enabled(k){return matches(FF.active?.params?.[k]?.availableWhen,values)}
+function enabled(k){return FF.matches(FF.active?.params?.[k]?.availableWhen,values)}
 function renderModels(){
  const [,kind,...rules]=FF.modes[FF.mode],q=FF.$('search').value.trim().toLowerCase();
  const list=FF.catalog.filter(m=>m.type===kind&&`${m.label||''} ${m.id}`.toLowerCase().includes(q)&&
-  (FF.mode!==0||textVideo(m))&&rules.every(rule=>rule.split('|').some(k=>Object.hasOwn(m.fields,k))));
+  (FF.mode!==0||FF.textVideo(m))&&rules.every(rule=>rule.split('|').some(k=>Object.hasOwn(m.fields,k))));
  const preferred=FF.mode===0?'pixverse-v6:pixel':FF.mode===3?'seedance-2.0:white':FF.mode===6?'gpt-image-2:white':'';
  const available=list.filter(x=>!x.disabled);
  const choice=available.find(x=>x.id===FF.draft.models[FF.mode])||available.find(x=>x.id===preferred)||available[0];
@@ -88,7 +33,7 @@ function renderModels(){
  FF.$('model').value=choice?.id||'';renderFields();
 }
 function priceLabel(){
- const total=estimate(FF.active,values);
+ const total=FF.estimate(FF.active,values);
  if(!FF.active)return 'Выберите модель';
  if(!total)return 'Итоговая цена не указана';
  return (total.matched?'Оценка ≈ ':'Базовая цена от ')+total.rub.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽';
@@ -101,20 +46,20 @@ function renderFields(keep=false){
  FF.$('rate').textContent='';FF.$('source').textContent=FF.key?`Каталог: ${new URL(FF.origin).hostname} · ${FF.catalog.length} медиа. Итоговую цену определяет сервис.`:'Локальный прайс · 29.11.2026. Подключите ключ для обновления.';
  if(!FF.active){FF.$('advanced').open=true;FF.renderRefs();document.dispatchEvent(new Event('studio-settings'));return}
  const prefs=FF.draft.opts[FF.mode+':'+FF.active.id]??={};
- const base=defaults(FF.active,FF.mode);
+ const base=FF.defaults(FF.active,FF.mode);
  if(!keep){values={...base};for(const [k,options] of Object.entries(FF.active.fields))if(options.some(o=>o[0]===prefs[k]))values[k]=prefs[k]}
  const locked=new Set();
  for(const k of ['mode','input','generationType','video_input'])if(FF.mode===0&&['TEXT_2_VIDEO','text-to-video','without-video'].includes(base[k])){values[k]=base[k];locked.add(k)}
  for(let pass=0;pass<3;pass++)for(const [k,a] of Object.entries(FF.active.fields)){
   if(!a.length)continue;
-  const choices=a.filter((_,i)=>matches(FF.active.params?.[k].optionAvailability?.[i],values));
+  const choices=a.filter((_,i)=>FF.matches(FF.active.params?.[k].optionAvailability?.[i],values));
   if(!choices.some(x=>x[0]===values[k]))values[k]=choices[0]?.[0]??'';
  }
  for(const [k,a] of Object.entries(FF.active.fields)){
-  if(isLink(k)||!enabled(k))continue;
+  if(FF.isLink(k)||!enabled(k))continue;
   const p=FF.active.params?.[k],control=FF.el(a.length?'select':'input');control.dataset.key=k;
   if(a.length){
-   a.forEach(([v,t],i)=>{if(matches(p?.optionAvailability?.[i],values))control.add(new Option(t,v))});
+   a.forEach(([v,t],i)=>{if(FF.matches(p?.optionAvailability?.[i],values))control.add(new Option(t,v))});
    control.value=values[k];control.onchange=()=>{
     const id=FF.active.id;values[k]=prefs[k]=control.value;FF.persist();renderFields(true);
     if(id===FF.active?.id){const next=document.querySelector(`[data-key="${k}"]`);(next?.hidden?next.nextElementSibling:next)?.focus({preventScroll:true})}
@@ -159,7 +104,7 @@ function emptyPreview(){
  area.append(FF.mode===0?FF.button('Выбрать видеошаблон',()=>FF.$('templates').click()):FF.mode===5?FF.el('p','Опишите изображение ниже'):FF.button('＋ Выбрать материалы',()=>FF.$('attach').click()));
 }
 function endpoint(host,path){
- return host===plus&&location.hostname==='127.0.0.1'&&path.startsWith('/api/')?'/plus'+path:host+path;
+ return host===FF.plus&&location.hostname==='127.0.0.1'&&path.startsWith('/api/')?'/plus'+path:host+path;
 }
 async function connect(host,token,signal){
  async function get(path,auth){
@@ -167,8 +112,8 @@ async function connect(host,token,signal){
   if(!r.ok)throw Error(r.status===401||r.status===403?'Ключ не принят':`Ошибка каталога: ${r.status}`);
   return r.json();
  }
- const ids=modelList(await get('/v1/models',true));
- const media=normalize(await get('/api/media-catalog',host!==plus));
+ const ids=FF.modelList(await get('/v1/models',true));
+ const media=FF.normalize(await get('/api/media-catalog',host!==FF.plus));
  const mediaIds=new Set(media.flatMap(m=>[m.id,m.id.split(':')[0]]));
  return {media,ids:ids.filter(id=>!mediaIds.has(id)&&!mediaIds.has(id.split(':')[0]))};
 }
@@ -182,11 +127,11 @@ function initProvider(){
   model.add(new Option('Выберите текстовую модель',''));for(const id of textModels)model.add(new Option(id,id));model.value=FF.chatModel;
   model.onchange=()=>{FF.chatModel=model.value};
   const select=FF.field('Модель режиссёра',model);select.hidden=!FF.key;
-  const disconnect=FF.button('Отключить',()=>{FF.key='';FF.origin=plus;FF.chatModel='';textModels=[];FF.refDrafts.clear();FF.catalog.splice(0,FF.catalog.length,...baseline);FF.$('provider').textContent='Подключить ключ';FF.setMode(FF.mode);popup.close()});disconnect.hidden=!FF.key;
+  const disconnect=FF.button('Отключить',()=>{FF.key='';FF.origin=FF.plus;FF.chatModel='';textModels=[];FF.refDrafts.clear();FF.catalog.splice(0,FF.catalog.length,...baseline);FF.$('provider').textContent='Подключить ключ';FF.setMode(FF.mode);popup.close()});disconnect.hidden=!FF.key;
   const submit=FF.button(FF.key?'Обновить модели':'Подключить',async()=>{
    let target;try{const u=new URL(url.value);if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.hash)throw Error();target=u.origin}catch{status.textContent='Укажите HTTPS-адрес без пути.';return}
    const secret=token.value.trim()||(FF.origin===target?FF.key:'');if(!secret){status.textContent='Введите ключ этого сервиса.';return}
-   if(target!==plus&&!confirm('Передать ключ сервису '+target+'?'))return;
+   if(target!==FF.plus&&!confirm('Передать ключ сервису '+target+'?'))return;
    submit.disabled=url.disabled=token.disabled=disconnect.disabled=true;status.textContent='Получаем модели и настройки…';
    try{
     const result=await connect(target,secret,AbortSignal.any([controller.signal,AbortSignal.timeout(25000)]));

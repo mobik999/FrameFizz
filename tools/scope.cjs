@@ -9,7 +9,7 @@ const path = require('path');
 const acorn = require('acorn');
 
 const root = path.join(__dirname, '..');
-const FILES = ['catalog.js', 'reels.js', 'provider.js', 'studio.js', 'timeline.js', 'scene.js'];
+const FILES = ['catalog.js', 'reels.js', 'core.js', 'provider.js', 'studio.js', 'timeline.js', 'scene.js'];
 
 // имена, которые предоставляет браузер или сам движок
 const GLOBALS = new Set(`window document console Math JSON Object Array String Number Boolean Symbol

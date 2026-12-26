@@ -7,8 +7,10 @@
 !/provider.js
 !/cli.js
 !/package.json
+!/package-lock.json
 !/README.md
 !/studio.test.js
+!/core.test.js
 !/reels.js
 !/studio.css
 !/clips/
@@ -37,3 +39,4 @@
 !/.gitattributes
 !/studio.js
 !/ff.js
+!/core.js

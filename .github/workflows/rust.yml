@@ -15,10 +15,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Install node dependencies
+        run: npm ci --no-audit --no-fund
       - run: npm test
       - run: node tools/sync-resources.cjs --check
       - run: node tools/gen-reels.cjs && git diff --exit-code reels.js
-      - run: npm install --no-audit --no-fund
       - run: npm run test:ui
   windows:
     runs-on: windows-latest
@@ -30,6 +31,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Install node dependencies
+        run: npm ci --no-audit --no-fund
       - run: npm test
   desktop:
     runs-on: windows-latest

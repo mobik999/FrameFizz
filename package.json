@@ -11,9 +11,10 @@
   },
   "scripts": {
     "start": "node cli.js serve",
-    "test": "node --test studio.test.js",
+    "test": "node --test studio.test.js core.test.js",
     "test:ui": "node tools/ui-probe.cjs",
-    "scope": "node tools/scope.cjs"
+    "scope": "node tools/scope.cjs",
+    "coverage": "node --test --experimental-test-coverage studio.test.js core.test.js"
   },
   "devDependencies": {
     "acorn": "^8.19.2",

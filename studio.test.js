@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync,existsSync}=require('node:fs');
-const {normalize,defaults,estimate,textVideo,matches,modelList,loadDraft,loadMode,storedDraft,DRAFT_VERSION}=require('./provider');
+const {normalize,defaults,estimate,textVideo,matches,modelList,loadDraft,loadMode,storedDraft,DRAFT_VERSION}=require('./core');
 const {server,run}=require('./cli');
 const reels=require('./reels');
 const raw={model:'sample',kind:'video',unit:'за секунду',fromRub:3,params:[{key:'input',type:'select',options:['image-to-video','text-to-video']},{key:'duration',type:'number',default:'5'},{key:'audio',type:'bool',default:false}],tiers:[{when:{duration:'5',audio:'true'},priceRub:31.25}]};
@@ -85,15 +85,26 @@ test('Модули: единственное общее имя — FF, глоб�
  const {analyze}=require('./tools/scope.cjs');
  const files=JSON.parse(readFileSync('studio-files.json','utf8')).filter(f=>f.endsWith('.js'));
  assert.ok(files.includes('ff.js'),'ff.js не в списке статики');
+ const bridges=new Map(),used=new Set();
  for(const file of files){
-  const {free,wrapped}=analyze(readFileSync(file,'utf8'));
+  const code=readFileSync(file,'utf8');
+  const {declared,free,wrapped}=analyze(code);
+  // мост FF: имена из него не должны быть чужими, а всё, что кто-то читает как FF.x,
+  // должно быть кем-то объявлено — иначе имя молча теряется (так пропал initProvider)
+  const bridge=/for\(const \[k,g,s\] of \[([\s\S]*?)\]\)Object\.defineProperty/.exec(code)?.[1]||'';
+  const exported=[...bridge.matchAll(/\['([^']+)',/g)].map(m=>m[1]);
+  bridges.set(file,exported);
+  for(const name of exported)assert.ok(declared.some(d=>d.name===name),file+': в мосте FF лишнее имя '+name);
+  for(const m of code.matchAll(/\bFF\.([A-Za-z_$][\w$]*)/g))used.add(m[1]);
   if(file==='ff.js')continue;
   assert.ok(wrapped,file+': не обёрнут в IIFE, объявления снова станут глобальными');
   const outside=[...new Set(free.map(item=>item.name))].filter(name=>name!=='FF');
   assert.deepEqual(outside,[],file+': свободные имена вне FF: '+outside.join(' '));
  }
- const ff=readFileSync('ff.js','utf8');
- assert.match(ff,/globalThis\.FF\s*=/,'ff.js не заводит FF');
+ // каждый FF.x, который кто-то читает или пишет, обязан быть в чьём-то мосте
+ const all=new Set([...bridges.values()].flat());
+ const missing=[...used].filter(name=>!all.has(name));
+ assert.deepEqual(missing,[],'читается, но никем не экспортируется: '+missing.join(' '));
 });
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}

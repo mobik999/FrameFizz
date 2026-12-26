@@ -16,6 +16,7 @@
       "../studio.js": "studio/studio.js",
       "../scene.js": "studio/scene.js",
       "../reels.js": "studio/reels.js",
+      "../core.js": "studio/core.js",
       "../timeline.js": "studio/timeline.js",
       "../clips/*.webm": "studio/clips/"
     }
