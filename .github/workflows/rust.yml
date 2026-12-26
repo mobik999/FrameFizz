@@ -77,21 +77,24 @@ jobs:
       - name: Coverage gate
         shell: bash
         run: |
-          # Аннотации печатаем из bash: лог джобы недоступен, а вывод python-heredoc
-          # в аннотации не попадал. Порог проверяется последней строкой шага.
+          # Аннотации печатаем из bash (вывод python в аннотации не попадал).
+          # В аннотациях — только строки отчёта: сколько файлов и процентов.
           set +e
           npm run coverage:core > core-cov.txt 2>&1; core=$?
           npm run coverage:gate > gate-cov.txt 2>&1; gate=$?
           echo "::error title=cov-codes::core=$core gate=$gate"
-          for pair in "core:core-cov.txt" "gate:gate-cov.txt"; do
-            tag="${pair%%:*}"; file="${pair#*:}"
-            if [ -f "$file" ]; then
-              tail -n 14 "$file" | sed 's/%/%25/g;s/\r//g' | while IFS= read -r line; do
-                echo "::error title=cov-$tag::${line:0:900}"
-              done
-            else
-              echo "::error title=cov-$tag::файла $file нет"
-            fi
+          {
+            echo "gate:"
+            grep -E '^# (all files|[^ ]+\.(js|cjs))' gate-cov.txt
+            echo "core:"
+            grep -E '^# (all files|[^ ]+\.(js|cjs))' core-cov.txt
+          } > cov-summary.txt
+          size=$(wc -c < cov-summary.txt)
+          off=0; chunk_no=1
+          while [ "$off" -lt "$size" ] && [ "$chunk_no" -le 4 ]; do
+            body=$(tail -c +$((off + 1)) cov-summary.txt | head -c 880 | sed 's/\r//g' | awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}')
+            echo "::error title=cov-summary-$chunk_no::${body}"
+            off=$((off + 880)); chunk_no=$((chunk_no + 1))
           done
           [ "$core" -eq 0 ] && [ "$gate" -eq 0 ]
       - run: npm run test:ui
