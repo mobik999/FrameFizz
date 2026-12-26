@@ -34,3 +34,4 @@
 !/tools/*.cjs
 !/reels.json
 !/studio-files.json
+!/.gitattributes

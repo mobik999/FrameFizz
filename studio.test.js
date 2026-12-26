@@ -40,7 +40,8 @@ test('Список статики, Tauri и reels.js не расходятся',
  assert.deepEqual(conf.bundle.resources,expected,'tauri.conf.json разошёлся со studio-files.json');
  const fromJson=JSON.parse(readFileSync('reels.json','utf8'));
  assert.deepEqual(fromJson,reels,'reels.js не соответствует reels.json');
- assert.ok(readFileSync('reels.js','utf8').includes(JSON.stringify(fromJson,null,2)),'reels.js собран не генератором');
+ const wrapper=readFileSync('reels.js','utf8').replace(/\r\n/g,'\n');
+ assert.ok(wrapper.includes(JSON.stringify(fromJson,null,2)),'reels.js собран не генератором');
 });
 test('Каталог: id из интерфейса на месте, цены и поля корректны',()=>{
  const src=readFileSync('catalog.js','utf8');
