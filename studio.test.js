@@ -66,6 +66,20 @@ test('Интерфейс без инлайн-кода и без инлайн-с�
  assert.ok(files.includes('studio.js'),'studio.js не в списке статики');
  assert.ok(readFileSync('studio.js','utf8').length>10000,'studio.js подозрительно мал');
 });
+
+test('Доступность и гигиена: один h1, шрифтовой стек, один !important, пины CI',()=>{
+ const html=readFileSync('index.html','utf8');
+ assert.equal((html.match(/<h1[\s>]/g)||[]).length,1,'должен быть ровно один h1');
+ assert.ok(/<h1[^>]*>[\s\S]*?FrameFizz[\s\S]*?<\/h1>/.test(html),'h1 без названия');
+ const css=readFileSync('studio.css','utf8');
+ assert.ok(css.includes('system-ui')&&css.includes('-apple-system'),'нет системного шрифтового стека');
+ const marks=[...css.matchAll(/([^{}]+)\{[^}]*!important[^}]*\}/g)].map(m=>m[1].trim());
+ assert.deepEqual(marks,['[hidden]'],'лишние !important: '+marks.join(', '));
+ const workflow=readFileSync('.github/workflows/rust.yml','utf8');
+ for(const line of workflow.split('\n').filter(l=>l.includes('uses:'))){
+  assert.match(line, /uses: [\w.-]+\/[\w.-]+@[0-9a-f]{40}/, 'действие не запинено по SHA: '+line.trim());
+ }
+});
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}
 });
