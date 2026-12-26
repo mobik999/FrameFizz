@@ -125,6 +125,31 @@ test('Одна версия во всех манифестах',()=>{
  const tauri=JSON.parse(readFileSync('src-tauri/tauri.conf.json','utf8')).version;
  assert.deepEqual({package:pkg,cargo,tauri}, {package:pkg,cargo:pkg,tauri:pkg}, 'версии разошлись: package '+pkg+', Cargo '+cargo+', tauri '+tauri);
 });
+test('Прокси: заголовки, контракт тела задания и ограничение частоты',async t=>{
+ const app=server();await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));t.after(()=>app.close());
+ const base='http://127.0.0.1:'+app.address().port;
+ const page=await fetch(base+'/');
+ assert.match(page.headers.get('permissions-policy')||'',/camera=\(\)/,'нет Permissions-Policy');
+ assert.equal(page.headers.get('cross-origin-opener-policy'),'same-origin','нет COOP');
+ const send=body=>fetch(base+'/plus/api/media/generate',{method:'POST',headers:{Origin:base,'Content-Type':'application/json',Authorization:'Bearer test'},body});
+ for(const [body,why] of [['не json','не JSON'],['[]','объект'],['{"model":"m"}','prompt'],['{"model":"","prompt":"x","opts":{}}','model'],['{"model":"m","prompt":"x","opts":[]}','opts'],['{"model":"m","prompt":"'+'x'.repeat(20001)+'","opts":{}}','prompt']]){
+  const r=await send(body);
+  assert.equal(r.status,400,'должно быть 400: '+why);
+  assert.match(await r.text(),new RegExp(why),'причина 400');
+ }
+ const ok=await send(JSON.stringify({model:'m',prompt:'x',opts:{}}));
+ assert.notEqual(ok.status,400,'корректное задание не должно отбиваться контрактом');
+});
+test('Прокси: 60 запросов в минуту на процесс, дальше 429 с Retry-After',async t=>{
+ const app=server({limit:2,windowMs:60000});await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));t.after(()=>app.close());
+ const base='http://127.0.0.1:'+app.address().port;
+ assert.notEqual((await fetch(base+'/plus/api/media-catalog')).status,429);
+ assert.notEqual((await fetch(base+'/plus/api/media-catalog')).status,429);
+ const limited=await fetch(base+'/plus/api/media-catalog');
+ assert.equal(limited.status,429,'третий запрос должен быть отбит');
+ assert.ok(Number(limited.headers.get('retry-after'))>0,'нет Retry-After');
+ assert.notEqual((await fetch(base+'/studio.js')).status,429,'статика не должна попадать под лимит');
+});
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}
 });

@@ -8,13 +8,41 @@ const reels=require('./reels.json');
 const studioFiles=require('./studio-files.json');
 const publicFiles=new Set([...studioFiles,...reels.map(r=>'clips/'+r.id+'.webm')]);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webm':'video/webm'};
-async function handle(req,res){
+// Частота: не больше 60 запросов к прокси за минуту на процесс — защита от цикла в UI,
+// который выкачивает квоту провайдера. Значения можно сузить в тестах через server({limit}).
+const RATE={limit:60,windowMs:60000};
+function rateGate({limit,windowMs}){
+ let start=Date.now(),count=0;
+ return()=>{
+  const now=Date.now();
+  if(now-start>=windowMs){start=now;count=0}
+  count+=1;
+  return count<=limit?0:Math.ceil((start+windowMs-now)/1000);
+ };
+}
+// Контракт тела: только задание модели. Размер уже ограничен 1 МБ, здесь — типы и длины,
+// чтобы мусор не уходил провайдеру (и не списывал деньги за отказ).
+function taskProblem(text){
+ let payload;
+ try{payload=JSON.parse(text)}catch{return 'тело запроса — не JSON'}
+ if(!payload||typeof payload!=='object'||Array.isArray(payload))return 'ожидался объект';
+ const {model,prompt,opts}=payload;
+ if(typeof model!=='string'||!model.trim()||model.length>200)return 'model: строка 1..200';
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>20000)return 'prompt: строка 1..20000';
+ if(!opts||typeof opts!=='object'||Array.isArray(opts))return 'opts: объект';
+ if(JSON.stringify(opts).length>100000)return 'opts: не больше 100 КБ';
+ return '';
+}
+function bad(res,code,message){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify({error:message}))}
+async function handle(req,res,take){
  const host='127.0.0.1:'+req.socket.localPort;
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
  res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('X-XSS-Protection','0');
+ res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+ res.setHeader('Cross-Origin-Opener-Policy','same-origin');
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return res.writeHead(403).end();
  const file=req.url==='/'?'index.html':req.url.slice(1);
  const head=req.method==='HEAD';
@@ -38,6 +66,8 @@ async function handle(req,res){
  const submit=req.method==='POST'&&req.url==='/plus/api/media/generate';
  const job=req.method==='GET'&&/^\/plus\/api\/media\/jobs\/[\w-]+$/.test(req.url);
  if(!catalog&&!submit&&!job)return res.writeHead(404).end();
+ const wait=take();
+ if(wait)return res.writeHead(429,{'Retry-After':String(wait),'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}).end(JSON.stringify({error:'слишком часто'}));
  const headers={};let body;
  if(!catalog){
   if(!/^Bearer \S+$/.test(req.headers.authorization||'')||req.headers['sec-fetch-site']==='cross-site')return res.writeHead(403).end();
@@ -46,12 +76,18 @@ async function handle(req,res){
  if(submit){
   if(req.headers['content-type']!=='application/json'||req.headers.origin!=='http://'+host)return res.writeHead(403).end();
   const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>1048576)return res.writeHead(413).end();chunks.push(chunk)}
-  body=Buffer.concat(chunks);headers['Content-Type']='application/json';
+  body=Buffer.concat(chunks);
+  const problem=taskProblem(body.toString('utf8'));
+  if(problem)return bad(res,400,problem);
+  headers['Content-Type']='application/json';
  }
  const r=await fetch(plus+req.url.slice(5),{headers,body,method:req.method,redirect:'error',signal:AbortSignal.timeout(85000)});
  const response=await r.text();res.writeHead(r.status,{'Content-Type':r.headers.get('content-type')||'application/json','Cache-Control':'no-store'}).end(response);
 }
-function server(){return http.createServer((req,res)=>handle(req,res).catch(()=>res.writeHead(502).end()))}
+function server({limit=RATE.limit,windowMs=RATE.windowMs}={}){
+ const take=rateGate({limit,windowMs});
+ return http.createServer((req,res)=>handle(req,res,take).catch(()=>res.writeHead(502).end()));
+}
 async function api(route,body){
  const headers={};if(route!=='/api/media-catalog'){
   if(!process.env.PLUSVIBE_API_KEY)throw Error('Задайте PLUSVIBE_API_KEY');headers.Authorization='Bearer '+process.env.PLUSVIBE_API_KEY;

@@ -39,7 +39,7 @@ async function start() {
 }
 
 // draft — содержимое localStorage['frame1'] до загрузки; denyStorage — хранилище запрещено
-async function open(draft, {denyStorage = false, switchModes = false, clicks = []} = {}) {
+async function open(draft, {denyStorage = false, switchModes = false, clicks = [], keyCheck = false} = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', e => {
@@ -95,6 +95,26 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     errors: [...new Set(errors)].slice(0, 2),
   };
 
+  if (keyCheck) {
+    // ключ не должен утечь ни в хранилище, ни в URL, ни в разметку
+    const secret = 'sk-check-9f3a';
+    try {
+      window.FF.key = secret;
+      window.FF.persist();
+      const dump = [];
+      for (const store of [window.localStorage, window.sessionStorage]) {
+        for (let i = 0; i < store.length; i += 1) dump.push(store.key(i) + '=' + store.getItem(store.key(i)));
+      }
+      dump.push(window.location.href, window.document.documentElement.outerHTML);
+      if (dump.join('|').includes(secret)) errors.push('ключ найден в хранилище, URL или разметке');
+    } catch (e) { errors.push('проверка ключа упала: ' + e.message); }
+    report.key = errors.length === 0;
+    report.errors = [...new Set(errors)].slice(0, 3);
+    report.alive = report.key;
+    dom.window.close();
+    return report;
+  }
+
   if (clicks.length) {
     for (const id of clicks) {
       const button = window.document.querySelector(id);
@@ -145,6 +165,7 @@ const CASES = [
   {name: 'localStorage запрещён (приватный режим)', denyStorage: true},
   {name: 'переключение всех режимов', switchModes: true},
   {name: 'панели, монтаж и сценарии', clicks: ['#desk', '#projects', '#templates', '#turn', '#focusMode']},
+  {name: 'ключ не сохраняется', keyCheck: true},
 ];
 
 (async () => {
@@ -156,7 +177,7 @@ const CASES = [
     try { r = await open(item.draft, item); } catch (e) { r = {alive: false, errors: ['исключение пробы: ' + e.message], leaks: [], modes: -1, models: -1, fields: -1}; }
     results.push({name: item.name, ...r});
     console.log(`${r.alive ? 'OK  ' : 'DEAD'} ${item.name}`);
-    console.log(`     режимов=${r.modes} моделей=${r.models} полей=${r.fields}${r.modesOk ? ' переключено=' + r.modesOk : ''}${r.timeline === undefined ? '' : ' таймлайн=' + (r.timeline ? 'открыт' : 'закрыт')}`);
+    console.log(`     режимов=${r.modes} моделей=${r.models} полей=${r.fields}${r.modesOk ? ' переключено=' + r.modesOk : ''}${r.timeline === undefined ? '' : ' таймлайн=' + (r.timeline ? 'открыт' : 'закрыт')}${r.key === undefined ? '' : ' ключ=' + (r.key ? 'не найден' : 'НАЙДЕН')}`);
     if (r.errors.length) console.log('     ошибка: ' + r.errors[0].replace(/\s+/g, ' ').slice(0, 150));
     if (r.leaks.length) console.log('     глобальные имена просочились: ' + r.leaks.join(' '));
     if (r.hooks === false) console.log('     хук сцены FF.hooks.scene.build не зарегистрирован');

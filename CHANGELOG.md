@@ -21,6 +21,10 @@
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 0` — одинаково в Node и Rust.
 - Ключ не попадает в `localStorage`/URL; тест это фиксирует.
 - `valid_job`: id задачи ограничен 64 символами и алфавитом `[A-Za-z0-9_-]`.
+- Ограничение частоты на прокси: 60 запросов в минуту на процесс, дальше `429` с `Retry-After` (одинаково в Node и Rust).
+- Контракт тела задания: `{model, prompt, opts}` с длинами и типами, `400` до обращения к провайдеру.
+- `Permissions-Policy` (камера, микрофон, геолокация, платежи, USB запрещены) и `Cross-Origin-Opener-Policy: same-origin`.
+- Проба `npm run test:ui` проверяет, что ключ не попадает в `localStorage`, `sessionStorage`, URL и разметку.
 
 ### Доступность и стиль
 

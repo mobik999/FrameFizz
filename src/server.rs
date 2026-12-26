@@ -9,7 +9,78 @@ use axum::{
     routing::{get, post},
 };
 use reqwest::Client;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tower_http::services::ServeFile;
+
+/// Не больше 60 запросов к прокси за минуту на процесс: защита от цикла в интерфейсе,
+/// который выкачивает квоту провайдера. Как в cli.js.
+const RATE_LIMIT: u32 = 60;
+const RATE_WINDOW: Duration = Duration::from_secs(60);
+const MAX_PROMPT: usize = 20_000;
+const MAX_OPTS: usize = 100_000;
+
+#[derive(Clone)]
+struct AppState {
+    client: Client,
+    rate: Arc<Mutex<RateWindow>>,
+}
+
+struct RateWindow {
+    start: Instant,
+    count: u32,
+    limit: u32,
+}
+
+impl RateWindow {
+    fn new(limit: u32) -> Self {
+        Self {
+            start: Instant::now(),
+            count: 0,
+            limit,
+        }
+    }
+
+    /// `None` — запрос разрешён, `Some(секунд)` — сколько ждать до следующего окна.
+    fn take(&mut self) -> Option<u64> {
+        let now = Instant::now();
+        let elapsed = now.duration_since(self.start);
+        if elapsed >= RATE_WINDOW {
+            self.start = now;
+            self.count = 0;
+        }
+        self.count += 1;
+        if self.count <= self.limit {
+            return None;
+        }
+        let left = RATE_WINDOW.saturating_sub(now.duration_since(self.start));
+        Some(left.as_secs().max(1))
+    }
+}
+
+/// Контракт тела задания: только `{model, prompt, opts}` с разумными длинами,
+/// чтобы мусор не уходил провайдеру (и не списывал деньги за отказ).
+fn task_problem(body: &[u8]) -> std::result::Result<(), &'static str> {
+    let payload: serde_json::Value =
+        serde_json::from_slice(body).map_err(|_| "тело запроса — не JSON")?;
+    let task = payload.as_object().ok_or("ожидался объект")?;
+    let model = task.get("model").and_then(|v| v.as_str()).unwrap_or_default();
+    if model.trim().is_empty() || model.chars().count() > 200 {
+        return Err("model: строка 1..200");
+    }
+    let prompt = task.get("prompt").and_then(|v| v.as_str()).unwrap_or_default();
+    if prompt.trim().is_empty() || prompt.chars().count() > MAX_PROMPT {
+        return Err("prompt: строка 1..20000");
+    }
+    let opts = task.get("opts").ok_or("opts: объект")?;
+    if !opts.is_object() {
+        return Err("opts: объект");
+    }
+    if opts.to_string().len() > MAX_OPTS {
+        return Err("opts: не больше 100 КБ");
+    }
+    Ok(())
+}
 
 async fn guard(State(host): State<String>, req: Request, next: Next) -> Response {
     let h = req.headers();
@@ -36,15 +107,40 @@ async fn guard(State(host): State<String>, req: Request, next: Next) -> Response
     );
     h.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
     h.insert("x-xss-protection", HeaderValue::from_static("0"));
+    h.insert(
+        "permissions-policy",
+        HeaderValue::from_static(
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        ),
+    );
+    h.insert(
+        "cross-origin-opener-policy",
+        HeaderValue::from_static("same-origin"),
+    );
     response
 }
 
 async fn proxy(
-    State(client): State<Client>,
+    State(app): State<AppState>,
     uri: Uri,
     h: HeaderMap,
     body: Bytes,
 ) -> Result<Response, StatusCode> {
+    let wait = {
+        let mut window = app
+            .rate
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        window.take()
+    };
+    if let Some(secs) = wait {
+        let mut response = StatusCode::TOO_MANY_REQUESTS.into_response();
+        if let Ok(value) = HeaderValue::try_from(secs.to_string()) {
+            response.headers_mut().insert("retry-after", value);
+        }
+        return Ok(response);
+    }
+    let client = app.client;
     let path = uri
         .path()
         .strip_prefix("/plus")
@@ -63,6 +159,9 @@ async fn proxy(
                 .is_some_and(|v| v == "application/json")
         {
             return Err(StatusCode::FORBIDDEN);
+        }
+        if let Err(problem) = task_problem(&body) {
+            return Ok((StatusCode::BAD_REQUEST, problem).into_response());
         }
         client
             .post(url)
@@ -115,6 +214,14 @@ fn studio_files() -> Vec<String> {
 }
 
 fn app(host: String, client: Client, root: &std::path::Path) -> Router {
+    app_with(host, client, root, RATE_LIMIT)
+}
+
+fn app_with(host: String, client: Client, root: &std::path::Path, limit: u32) -> Router {
+    let state = AppState {
+        client,
+        rate: Arc::new(Mutex::new(RateWindow::new(limit))),
+    };
     let mut router = Router::new().route_service("/", ServeFile::new(root.join("index.html")));
     for file in studio_files() {
         router = router.route_service(&format!("/{file}"), ServeFile::new(root.join(file)));
@@ -130,7 +237,7 @@ fn app(host: String, client: Client, root: &std::path::Path) -> Router {
         .route("/plus/api/media/jobs/{id}", get(proxy))
         .layer(axum::extract::DefaultBodyLimit::max(1048576))
         .layer(middleware::from_fn_with_state(host, guard))
-        .with_state(client)
+        .with_state(state)
 }
 
 pub async fn serve(port: u16, client: Client) -> crate::Result {
@@ -188,4 +295,58 @@ async fn local_studio() {
             .status(),
         403
     );
+}
+
+#[tokio::test]
+async fn proxy_rails() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    let base = format!("http://{host}");
+    let client = Client::builder().no_proxy().build().unwrap();
+    let router = app_with(host.clone(), client.clone(), std::path::Path::new("."), 60);
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let page = client.get(&base).send().await.unwrap();
+    assert_eq!(
+        page.headers()["permissions-policy"],
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    );
+    assert_eq!(page.headers()["cross-origin-opener-policy"], "same-origin");
+
+    let bad = client
+        .post(format!("{base}/plus/api/media/generate"))
+        .header("origin", format!("http://{host}"))
+        .header("content-type", "application/json")
+        .header("authorization", "Bearer test")
+        .body("{\"model\":\"m\"}")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad.status(), 400, "тело без prompt должно отбиваться до прокси");
+}
+
+#[tokio::test]
+async fn rate_limit_window() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    let base = format!("http://{host}");
+    let client = Client::builder().no_proxy().build().unwrap();
+    let router = app_with(host, client.clone(), std::path::Path::new("."), 1);
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let first = client
+        .get(format!("{base}/plus/api/media-catalog"))
+        .send()
+        .await
+        .unwrap();
+    assert_ne!(first.status(), 429, "первый запрос в окне должен проходить");
+    let second = client
+        .get(format!("{base}/plus/api/media-catalog"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(second.status(), 429, "второй запрос при лимите 1 отбивается");
+    assert!(second.headers().contains_key("retry-after"));
+    let page = client.get(&base).send().await.unwrap();
+    assert_eq!(page.status(), 200, "статика не должна попадать под лимит");
 }
