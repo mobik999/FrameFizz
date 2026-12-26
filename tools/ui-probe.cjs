@@ -16,10 +16,14 @@ const PUBLIC = ['index.html', 'ff.js', 'studio.css', 'catalog.js', 'provider.js'
 const TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webm': 'video/webm'};
 
 let base;
+const BUDGET = 14; // файлов на холодную загрузку (master-plan, Ф8)
+// бюджет холодной загрузки: сколько разных файлов просит страница (см. master-plan, Ф8)
+const hits = [];
 async function start() {
   if (!root) {
     const {server} = require('../cli');
     const app = server();
+    app.on('request', req => hits.push(req.url.split('?')[0]));
     await new Promise(r => app.listen(0, '127.0.0.1', r));
     base = 'http://127.0.0.1:' + app.address().port;
     return app;
@@ -33,6 +37,7 @@ async function start() {
     res.writeHead(200, {'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream'});
     createReadStream(path.join(root, file)).pipe(res);
   });
+  app.on('request', req => hits.push(req.url.split('?')[0]));
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   base = 'http://127.0.0.1:' + app.address().port;
   return app;
@@ -47,6 +52,7 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     // showModal jsdom не реализует — диалог проверяется в desktop.test.cjs (WebView2)
     if (!/^Not implemented/.test(text) && !/showModal is not a function/.test(text)) errors.push(text);
   });
+  hits.length = 0;
   const dom = await JSDOM.fromURL(base + '/', {
     runScripts: 'dangerously',
     resources: 'usable',
@@ -119,6 +125,7 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     leaks,
     notice,
     fallbacks,
+    requests: new Set(hits).size,
     // сцена обязана зарегистрировать свой хук: без него в режимах 3/6 промпт уйдёт недописанным
     hooks: (() => { try { return typeof window.FF.hooks.scene.build === 'function'; } catch { return false; } })(),
     modes: $('mode')?.options.length ?? -1,
@@ -160,7 +167,7 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     else montage.click();
     report.timeline = window.document.getElementById('timeline')?.hidden === false;
     if (montage && !report.timeline) errors.push('«Монтаж» не открыл таймлайн');
-    report.alive = errors.length === 0 && !leaks.length && report.notice && report.fallbacks;
+    report.alive = errors.length === 0 && !leaks.length && report.notice && report.fallbacks && report.requests <= BUDGET;
     report.errors = [...new Set(errors)].slice(0, 3);
     dom.window.close();
     return report;
@@ -180,9 +187,9 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
       }
     }
     report.modesOk = `${ok}/${select?.options.length ?? 0}`;
-    report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length && report.notice && report.fallbacks;
+    report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length && report.notice && report.fallbacks && report.requests <= BUDGET;
   } else {
-    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks && report.notice && report.fallbacks;
+    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks && report.notice && report.fallbacks && report.requests <= BUDGET;
   }
   dom.window.close();
   return report;
@@ -209,12 +216,13 @@ const CASES = [
     try { r = await open(item.draft, item); } catch (e) { r = {alive: false, errors: ['исключение пробы: ' + e.message], leaks: [], modes: -1, models: -1, fields: -1}; }
     results.push({name: item.name, ...r});
     console.log(`${r.alive ? 'OK  ' : 'DEAD'} ${item.name}`);
-    console.log(`     режимов=${r.modes} моделей=${r.models} полей=${r.fields}${r.modesOk ? ' переключено=' + r.modesOk : ''}${r.timeline === undefined ? '' : ' таймлайн=' + (r.timeline ? 'открыт' : 'закрыт')}${r.key === undefined ? '' : ' ключ=' + (r.key ? 'не найден' : 'НАЙДЕН')}`);
+    console.log(`     режимов=${r.modes} моделей=${r.models} полей=${r.fields}${r.modesOk ? ' переключено=' + r.modesOk : ''}${r.timeline === undefined ? '' : ' таймлайн=' + (r.timeline ? 'открыт' : 'закрыт')}${r.key === undefined ? '' : ' ключ=' + (r.key ? 'не найден' : 'НАЙДЕН')}${r.requests === undefined ? '' : ' файлов=' + r.requests}`);
     if (r.errors.length) console.log('     ошибка: ' + r.errors[0].replace(/\s+/g, ' ').slice(0, 150));
     if (r.leaks.length) console.log('     глобальные имена просочились: ' + r.leaks.join(' '));
     if (r.hooks === false) console.log('     хук сцены FF.hooks.scene.build не зарегистрирован');
     if (r.notice === false) console.log('     #notice не переключается через hidden');
     if (r.fallbacks === false) console.log('     ошибки не попадают в #notice (window.error / unhandledrejection)');
+    if (typeof r.requests === 'number' && r.requests > BUDGET) console.log('     холодная загрузка просит ' + r.requests + ' файлов, бюджет ' + BUDGET);
   }
   console.log(`итог: ${results.filter(r => r.alive).length}/${results.length} сценариев живы`);
   app.close();
