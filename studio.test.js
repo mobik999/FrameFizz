@@ -81,6 +81,13 @@ test('Доступность и гигиена: один h1, шрифтовой 
   assert.match(line, /uses: [\w.-]+\/[\w.-]+@[0-9a-f]{40}/, 'действие не запинено по SHA: '+line.trim());
  }
 });
+test('Логи: оценка печатается одинаково в Node и Rust и не попадает в stdout',()=>{
+ const node=readFileSync('cli.js','utf8'), rust=readFileSync('src/main.rs','utf8');
+ assert.match(node, /console\.error\('оценка: rub='\+cost\.rub\.toFixed\(2\)\)/, 'Node печатает оценку в другом формате');
+ assert.match(rust, /eprintln!\("оценка: rub=\{:\.2\}", price \* factor\)/, 'Rust печатает оценку в другом формате');
+ assert.ok(!/console\.log\([^)]*rub/.test(node), 'цена не должна уходить в stdout (Node)');
+ assert.ok(!/(?<!e)println!\("[^"]*rub/.test(rust), 'цена не должна уходить в stdout (Rust)');
+});
 test('Модули: FF — известный глобал, неизвестных свободных имён нет',()=>{
  const {GLOBALS,analyze}=require('./tools/scope.cjs');
  assert.ok(GLOBALS.has('FF'),'FF не заведён в известные глобалы: отчёт покажет его как неизвестное');

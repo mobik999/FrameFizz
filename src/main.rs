@@ -110,7 +110,7 @@ fn prepare(data: &V, prompt: &V) -> Result<V> {
                 _ => 0.,
             };
             if price * factor > 0. {
-                eprintln!("Оценка, ₽: {:.2}", price * factor)
+                eprintln!("оценка: rub={:.2}", price * factor)
             }
         }
     }

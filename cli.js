@@ -113,7 +113,7 @@ async function run([cmd,arg,flag]){
   const reel=reels.find(x=>x.id===arg);if(!reel)throw Error('Неверный шаблон');
   const m=normalize(await api('/api/media-catalog')).find(x=>x.id==='pixverse-v6:pixel'&&!x.disabled);
   if(!m)throw Error('PixVerse V6 недоступна');
-  const opts=defaults(m,0);for(const k of Object.keys(opts))if(m.params[k]?.type==='bool')opts[k]=opts[k]==='true';const cost=estimate(m,opts);if(cost)console.error('Оценка, ₽:',cost.rub);
+  const opts=defaults(m,0);for(const k of Object.keys(opts))if(m.params[k]?.type==='bool')opts[k]=opts[k]==='true';const cost=estimate(m,opts);if(cost)console.error('оценка: rub='+cost.rub.toFixed(2));
   return console.log(JSON.stringify({model:m.id,prompt:reel.prompt,opts},null,2));
  }
  if(cmd==='send'){
