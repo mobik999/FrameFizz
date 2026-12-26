@@ -45,7 +45,8 @@ test('Список статики, Tauri и reels.js не расходятся',
 });
 test('Каталог: id из интерфейса на месте, цены и поля корректны',()=>{
  const src=readFileSync('catalog.js','utf8');
- const catalog=JSON.parse(src.slice(src.indexOf('['),src.lastIndexOf(']')+1));
+ const from=src.indexOf('const catalog=');assert.ok(from>0,'catalog.js: нет объявления const catalog');
+ const catalog=JSON.parse(src.slice(src.indexOf('[',from),src.indexOf('];',from)+1));
  assert.ok(catalog.length>100,'каталог подозрительно мал');
  assert.equal(new Set(catalog.map(m=>m.id)).size,catalog.length,'дубликаты id');
  for(const m of catalog){assert.ok(Number.isFinite(+m.price)&&+m.price>=0,'цена: '+m.id);assert.ok(m.fields&&Object.keys(m.fields).length>0,'нет полей: '+m.id)}
@@ -79,6 +80,20 @@ test('Доступность и гигиена: один h1, шрифтовой 
  for(const line of workflow.split('\n').filter(l=>l.includes('uses:'))){
   assert.match(line, /uses: [\w.-]+\/[\w.-]+@[0-9a-f]{40}/, 'действие не запинено по SHA: '+line.trim());
  }
+});
+test('Модули: единственное общее имя — FF, глобальных объявлений нет',()=>{
+ const {analyze}=require('./tools/scope.cjs');
+ const files=JSON.parse(readFileSync('studio-files.json','utf8')).filter(f=>f.endsWith('.js'));
+ assert.ok(files.includes('ff.js'),'ff.js не в списке статики');
+ for(const file of files){
+  const {free,wrapped}=analyze(readFileSync(file,'utf8'));
+  if(file==='ff.js')continue;
+  assert.ok(wrapped,file+': не обёрнут в IIFE, объявления снова станут глобальными');
+  const outside=[...new Set(free.map(item=>item.name))].filter(name=>name!=='FF');
+  assert.deepEqual(outside,[],file+': свободные имена вне FF: '+outside.join(' '));
+ }
+ const ff=readFileSync('ff.js','utf8');
+ assert.match(ff,/globalThis\.FF\s*=/,'ff.js не заводит FF');
 });
 test('Встроенные шаблоны имеют видео и промпты',()=>{
  assert.equal(new Set(reels.map(r=>r.id)).size,13);for(const reel of reels){assert.ok(reel.prompt.length>40);assert.equal(readFileSync('clips/'+reel.id+'.webm').readUInt32BE(),0x1a45dfa3)}

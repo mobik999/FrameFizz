@@ -1,4 +1,8 @@
+(()=>{
 'use strict';
+// мост в общее пространство FF (ff.js): глобальных объявлений в файле нет
+globalThis.FF=globalThis.FF||{};
+for(const [k,g,s] of [['reels',()=>reels]])Object.defineProperty(globalThis.FF,k,{get:g,set:s,enumerable:true,configurable:true});
 // Сгенерировано из reels.json — не править вручную (node tools/gen-reels.cjs)
 const reels = [
   {
@@ -81,3 +85,4 @@ const reels = [
   }
 ];
 if(typeof module!=='undefined')module.exports=reels;
+})();

@@ -16,11 +16,18 @@ for (const r of reels) {
   }
   if (!/^[\w-]+$/.test(r.id)) throw Error(`reels.json: недопустимый id ${r.id}`);
 }
+// Файл — модуль (см. ff.js): наружу отдаётся только аксессор FF.reels,
+// потому что bare const в глобальной области был бы ещё одним глобальным именем.
 const wrapper = [
+  '(()=>{',
   "'use strict';",
+  '// мост в общее пространство FF (ff.js): глобальных объявлений в файле нет',
+  "globalThis.FF=globalThis.FF||{};",
+  "for(const [k,g,s] of [['reels',()=>reels]])Object.defineProperty(globalThis.FF,k,{get:g,set:s,enumerable:true,configurable:true});",
   '// Сгенерировано из reels.json — не править вручную (node tools/gen-reels.cjs)',
   `const reels = ${JSON.stringify(reels, null, 2)};`,
   "if(typeof module!=='undefined')module.exports=reels;",
+  '})();',
   '',
 ].join('\n');
 fs.writeFileSync(path.join(root, 'reels.js'), wrapper);
