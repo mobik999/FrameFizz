@@ -14,7 +14,8 @@
     "test": "node --test studio.test.js core.test.js",
     "test:ui": "node tools/ui-probe.cjs",
     "scope": "node tools/scope.cjs",
-    "coverage": "node --test --experimental-test-coverage studio.test.js core.test.js"
+    "coverage": "node --test --experimental-test-coverage studio.test.js core.test.js",
+    "lint:contrast": "node tools/check-contrast.cjs"
   },
   "devDependencies": {
     "acorn": "^8.19.2",

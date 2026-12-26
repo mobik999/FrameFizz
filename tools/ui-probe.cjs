@@ -85,8 +85,21 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     try { return new window.Function(`return typeof ${name} !== 'undefined'`)(); }
     catch { return true; }
   });
+  // #notice управляется атрибутом hidden, а не :empty — проверяем все три состояния
+  const notice = (() => {
+    const el = window.document.getElementById('notice');
+    if (!el) return false;
+    try {
+      // начальное состояние не проверяем: при запрещённом хранилище там уже ошибка
+      window.FF.note('проверка');
+      const shown = el.hidden === false && el.textContent === 'проверка';
+      window.FF.note('');
+      return shown && el.hidden === true && el.textContent === '';
+    } catch { return false; }
+  })();
   const report = {
     leaks,
+    notice,
     // сцена обязана зарегистрировать свой хук: без него в режимах 3/6 промпт уйдёт недописанным
     hooks: (() => { try { return typeof window.FF.hooks.scene.build === 'function'; } catch { return false; } })(),
     modes: $('mode')?.options.length ?? -1,
@@ -128,7 +141,7 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     else montage.click();
     report.timeline = window.document.getElementById('timeline')?.hidden === false;
     if (montage && !report.timeline) errors.push('«Монтаж» не открыл таймлайн');
-    report.alive = errors.length === 0 && !leaks.length;
+    report.alive = errors.length === 0 && !leaks.length && report.notice;
     report.errors = [...new Set(errors)].slice(0, 3);
     dom.window.close();
     return report;
@@ -148,9 +161,9 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
       }
     }
     report.modesOk = `${ok}/${select?.options.length ?? 0}`;
-    report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length;
+    report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length && report.notice;
   } else {
-    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks;
+    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks && report.notice;
   }
   dom.window.close();
   return report;
@@ -181,6 +194,7 @@ const CASES = [
     if (r.errors.length) console.log('     ошибка: ' + r.errors[0].replace(/\s+/g, ' ').slice(0, 150));
     if (r.leaks.length) console.log('     глобальные имена просочились: ' + r.leaks.join(' '));
     if (r.hooks === false) console.log('     хук сцены FF.hooks.scene.build не зарегистрирован');
+    if (r.notice === false) console.log('     #notice не переключается через hidden');
   }
   console.log(`итог: ${results.filter(r => r.alive).length}/${results.length} сценариев живы`);
   app.close();

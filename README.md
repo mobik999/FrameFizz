@@ -49,8 +49,9 @@ npm start
 ## Проверки
 
 ```sh
-npm test                 # 26 тестов: данные, HTTP-матрица, модули, ядро
-npm run test:ui          # jsdom-проба: 8 сценариев интерфейса
+npm test                 # 28 тестов: данные, HTTP-матрица, модули, ядро
+npm run test:ui          # jsdom-проба: 9 сценариев интерфейса
+npm run lint:contrast    # контраст 15 пар «текст на фоне» по WCAG AA
 npm run scope            # статический анализ: свободные имена только FF
 npm run coverage         # покрытие (core.js: строки 100%)
 cargo test --locked      # Rust: HTTP-матрица и запуск сервера

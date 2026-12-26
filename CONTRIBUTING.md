@@ -46,6 +46,7 @@ ff.js → catalog.js → reels.js → core.js → provider.js → studio.js → 
 | Прайс и состав полей моделей | `catalog.js` (снимок каталога PlusVibe; живой каталог приходит с сервиса) |
 | Шаблоны «Вдохновение» | `reels.json` → `node tools/gen-reels.cjs` (править `reels.js` руками нельзя, тест сверит) |
 | Список статики для сервера и Tauri | `studio-files.json` → `node tools/sync-resources.cjs` |
+| Контраст текста и фона | `studio.css` → `npm run lint:contrast` (правится в таблице `PAIRS` внутри скрипта) |
 | Заголовки безопасности | `cli.js` и `src/server.rs` — тексты CSP должны совпадать, это проверяет тест |
 | Режимы студии и тексты интерфейса | `studio.js` (режимы), `scene.js` (сцена и роли), `timeline.js` (монтаж) |
 
