@@ -29,16 +29,22 @@ jobs:
       - name: Собрать отчёт по линтам (если упало)
         if: failure()
         run: |
-          cargo fmt --all || true
-          cargo fmt --manifest-path src-tauri/Cargo.toml || true
-          git diff > fmt.diff || true
-          cargo clippy --all-targets --locked --message-format=short > clippy.log 2>&1 || true
+          {
+            echo '--- cargo fmt --all'; cargo fmt --all -- --check 2>&1; echo "exit=$?"
+            echo '--- cargo fmt src-tauri'; cargo fmt --manifest-path src-tauri/Cargo.toml -- --check 2>&1; echo "exit=$?"
+            echo '--- git diff после cargo fmt'
+            cargo fmt --all 2>&1 || true
+            cargo fmt --manifest-path src-tauri/Cargo.toml 2>&1 || true
+            git diff
+          } > fmt.out 2>&1 || true
+          cargo clippy --all-targets --locked --message-format=short 2>&1 \
+            | grep -E '^(error|warning|help|note|  -->|[0-9]+ \|)' > clippy.log || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: rust-lints
           path: |
-            fmt.diff
+            fmt.out
             clippy.log
           if-no-files-found: ignore
       - name: Показать линты в аннотациях
@@ -48,7 +54,7 @@ jobs:
           python3 - <<'PY'
           import os
           parts = []
-          for name in ('fmt.diff', 'clippy.log'):
+          for name in ('fmt.out', 'clippy.log'):
               if os.path.exists(name):
                   parts.append((name, open(name, encoding='utf-8', errors='replace').read()))
           for name, text in parts:
