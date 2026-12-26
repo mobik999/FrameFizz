@@ -74,33 +74,36 @@ jobs:
       - run: node tools/sync-resources.cjs --check
       - run: node tools/gen-reels.cjs && git diff --exit-code reels.js
       - run: npm run lint:contrast
-      - name: Coverage gate
+      - name: Coverage gate (сбор отчёта)
         shell: bash
         run: |
-          # Пороги покрытия. Отчёт печатаем аннотациями прямо здесь:
-          # лог джобы недоступен, а шаг с if: failure() может быть отменён.
+          # Шаг ничего не валит: он только собирает отчёты и печатает их аннотациями,
+          # потому что лог джобы недоступен. Решение о падении — в следующем шаге.
           npm run coverage:core > core-cov.txt 2>&1; core=$?
           npm run coverage:gate > gate-cov.txt 2>&1; gate=$?
           echo "coverage:core=$core coverage:gate=$gate"
-          if [ "$core" -ne 0 ] || [ "$gate" -ne 0 ]; then
-            python3 - <<'PY'
+          if [ "$core" -ne 0 ] || [ "$gate" -ne 0 ]; then touch cov-fail; fi
+          export CORE_CODE="$core" GATE_CODE="$gate"
+          python3 - <<'PY'
           import os, re
+          print(f"::notice title=cov-codes::core={os.environ.get('CORE_CODE', '?')} gate={os.environ.get('GATE_CODE', '?')}")
           for name in ('core-cov.txt', 'gate-cov.txt'):
               if not os.path.exists(name):
+                  print(f"::error title={name}::файла нет")
                   continue
               text = open(name, encoding='utf-8', errors='replace').read()
               lines = text.splitlines()
-              picked = [line for line in lines if re.search(r'^(not ok|# (tests|pass|fail|all|duration))|^# \w+\.js|threshold|Не удалось|Error:', line)]
+              picked = [line for line in lines if re.search(r'^(not ok|# (tests|pass|fail))|^# \w+\.js|threshold|Error:', line)]
               if not picked:
-                  picked = lines[-25:]
+                  picked = lines[-20:]
               body = '\n'.join(picked)
-              for i in range(0, min(len(body), 7600), 950):
+              for i in range(0, min(len(body), 3800), 950):
                   chunk = body[i:i + 950].replace('%', '%25').replace('\r', '').replace('\n', '%0A')
                   print(f"::error title={name} {i // 950 + 1}::{chunk}")
           PY
-            exit 1
-          fi
-          grep -E '^# (cli|core)\.js|^# all files' gate-cov.txt
+      - name: Coverage gate (порог)
+        if: always()
+        run: test ! -f cov-fail
       - run: npm run test:ui
   windows:
     runs-on: windows-latest
