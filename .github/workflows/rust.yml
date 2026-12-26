@@ -75,7 +75,18 @@ jobs:
       - run: node tools/gen-reels.cjs && git diff --exit-code reels.js
       - run: npm run lint:contrast
       - name: Coverage gate
-        run: npm run coverage:core && npm run coverage:gate
+        shell: bash
+        run: |
+          set -o pipefail
+          report() {
+            # порог не сошёлся: отчёт печатаем аннотациями, лог джобы недоступен
+            tail -n 40 "$1" | sed 's/%/%25/g;s/\r//g' | while IFS= read -r line; do
+              echo "::error title=$2::${line:0:900}"
+            done
+          }
+          if ! npm run coverage:core > core-cov.txt 2>&1; then report core-cov.txt "core coverage"; exit 1; fi
+          if ! npm run coverage:gate > gate-cov.txt 2>&1; then report gate-cov.txt "gate coverage"; exit 1; fi
+          tail -8 gate-cov.txt
       - run: npm run test:ui
   windows:
     runs-on: windows-latest
