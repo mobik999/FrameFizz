@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync,existsSync}=require('node:fs');
+const {readFileSync,existsSync,statSync,readdirSync}=require('node:fs');
 const {normalize,defaults,estimate,textVideo,matches,modelList,loadDraft,loadMode,storedDraft,DRAFT_VERSION}=require('./core');
 const {server,run}=require('./cli');
 const reels=require('./reels');
@@ -96,6 +96,32 @@ test('Модули: FF — известный глобал, неизвестны
   const free=[...new Set(analyze(readFileSync(file,'utf8')).free.map(item=>item.name))];
   assert.deepEqual(free,[],file+': неизвестные имена '+free.join(' '));
  }
+});
+test('Каталог: дата снимка есть и не в будущем (возраст — информационно)',(t)=>{
+ const src=readFileSync('catalog.js','utf8');
+ const found=/Снимок каталога PlusVibe от (\d{2})\.(\d{2})\.(\d{4})/.exec(src);
+ assert.ok(found,'в catalog.js нет строки с датой снимка');
+ const date=new Date(`${found[3]}-${found[2]}-${found[1]}T00:00:00Z`);
+ assert.ok(!Number.isNaN(date.getTime()),'дата снимка не разбирается: '+found[0]);
+ assert.ok(date.getTime()<=Date.now(),'дата снимка в будущем: '+found[0]);
+ t.diagnostic('снимок каталога от '+found[1]+'.'+found[2]+'.'+found[3]+', возраст '+Math.floor((Date.now()-date.getTime())/86400000)+' дн.');
+});
+test('Бюджет размера: разметка, код студии, данные и клипы не растут незаметно',()=>{
+ const files=JSON.parse(readFileSync('studio-files.json','utf8'));
+ const size=file=>statSync(file).size;
+ const kb=(bytes)=>(bytes/1024).toFixed(1)+' КБ';
+ const html=size('index.html');
+ const code=files.filter(f=>f.endsWith('.js')&&f!=='catalog.js'&&f!=='reels.js').reduce((n,f)=>n+size(f),0);
+ const data=size('catalog.js')+size('reels.js');
+ // цели из master-plan.md (Ф8): разметка <= 12 КБ, клип <= 250 КБ.
+ // Код студии цель 60 КБ пока не выполняет — потолок стоит по факту, чтобы рост был виден.
+ assert.ok(html<=12*1024,'index.html вырос до '+kb(html)+' (цель 12 КБ)');
+ assert.ok(code<=75*1024,'код студии вырос до '+kb(code)+' (потолок 75 КБ)');
+ assert.ok(data<=220*1024,'данные выросли до '+kb(data)+' (потолок 220 КБ)');
+ const clips=readdirSync('clips').map(f=>[f,size('clips/'+f)]).sort((a,b)=>b[1]-a[1]);
+ assert.ok(clips.length>0,'нет клипов для ленты');
+ const heavy=clips.filter(([,bytes])=>bytes>400*1024);
+ assert.deepEqual(heavy.map(([f])=>f),[],'клип тяжелее 400 КБ: '+heavy.map(([f,b])=>f+' '+kb(b)).join(', '));
 });
 test('Модули: единственное общее имя — FF, глобальных объявлений нет',()=>{
  const {analyze}=require('./tools/scope.cjs');

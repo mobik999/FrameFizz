@@ -97,9 +97,28 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
       return shown && el.hidden === true && el.textContent === '';
     } catch { return false; }
   })();
+  // Ошибки не должны оставлять человека перед мёртвым интерфейсом: window.error и
+  // unhandledrejection обязаны превращаться в текст в #notice
+  const fallbacks = (() => {
+    const el = window.document.getElementById('notice');
+    if (!el) return false;
+    // событие синтетическое: его сообщение не должно попадать в список настоящих ошибок
+    const before = errors.length;
+    try {
+      window.dispatchEvent(new window.ErrorEvent('error', {message: 'сбой пробы'}));
+      const onError = el.hidden === false && el.textContent.includes('сбой пробы');
+      window.dispatchEvent(new window.Event('unhandledrejection'));
+      const onReject = el.hidden === false && el.textContent.includes('Запрос не завершился');
+      window.FF.note('');
+      return onError && onReject;
+    } catch { return false; } finally {
+      errors.length = before;
+    }
+  })();
   const report = {
     leaks,
     notice,
+    fallbacks,
     // сцена обязана зарегистрировать свой хук: без него в режимах 3/6 промпт уйдёт недописанным
     hooks: (() => { try { return typeof window.FF.hooks.scene.build === 'function'; } catch { return false; } })(),
     modes: $('mode')?.options.length ?? -1,
@@ -141,7 +160,7 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
     else montage.click();
     report.timeline = window.document.getElementById('timeline')?.hidden === false;
     if (montage && !report.timeline) errors.push('«Монтаж» не открыл таймлайн');
-    report.alive = errors.length === 0 && !leaks.length && report.notice;
+    report.alive = errors.length === 0 && !leaks.length && report.notice && report.fallbacks;
     report.errors = [...new Set(errors)].slice(0, 3);
     dom.window.close();
     return report;
@@ -161,9 +180,9 @@ async function open(draft, {denyStorage = false, switchModes = false, clicks = [
       }
     }
     report.modesOk = `${ok}/${select?.options.length ?? 0}`;
-    report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length && report.notice;
+    report.alive = ok > 0 && ok === (select?.options.length ?? 0) && errors.length === 0 && !leaks.length && report.notice && report.fallbacks;
   } else {
-    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks && report.notice;
+    report.alive = report.modes > 0 && report.models > 0 && report.errors.length === 0 && !leaks.length && report.hooks && report.notice && report.fallbacks;
   }
   dom.window.close();
   return report;
@@ -195,6 +214,7 @@ const CASES = [
     if (r.leaks.length) console.log('     глобальные имена просочились: ' + r.leaks.join(' '));
     if (r.hooks === false) console.log('     хук сцены FF.hooks.scene.build не зарегистрирован');
     if (r.notice === false) console.log('     #notice не переключается через hidden');
+    if (r.fallbacks === false) console.log('     ошибки не попадают в #notice (window.error / unhandledrejection)');
   }
   console.log(`итог: ${results.filter(r => r.alive).length}/${results.length} сценариев живы`);
   app.close();

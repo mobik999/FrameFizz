@@ -118,4 +118,8 @@ $('ask').onclick=()=>{if(!chatModel){note('Укажите ID модели реж
 $('generate').onclick=()=>{try{if(document.body.classList.contains('focus'))document.body.classList.remove('focus');const data=FF.task();for(const rule of modes[mode].slice(2))if(!rule.split('|').some(k=>data.opts[k])){const details=$('refs').querySelector('details');if(!details)throw Error('Выберите другой режим входа или модель.');details.open=true;const input=Array.from(details.querySelectorAll('[data-ref]')).find(n=>rule.split('|').includes(n.dataset.ref));input?.focus();throw Error('Добавьте ссылку для выбранного режима.');}const host=origin;review('/api/media/generate',data,r=>{if(!r.jobId)return note('Нет jobId. Проверьте кабинет провайдера.');const id=String(r.jobId);note('Задание принято: '+id);$('jobs').prepend(button('Статус · '+id,async()=>{if(host!==origin)return note('Переключитесь на '+host);try{const result=await request('/api/media/jobs/'+encodeURIComponent(id));show('Ответ провайдера',el('p',JSON.stringify(result)))}catch(e){note(e.message)}}))})}catch(e){note(e.message)}};
 
 $('popup').querySelector('.dialog-close').onclick=()=>$('popup').close();
+// Последний рубеж: без этих обработчиков любая ошибка оставляет человека перед мёртвой кнопкой.
+// Слушаем только необработанные ошибки скрипта (не ошибки загрузки картинок/видео).
+addEventListener('error',event=>note('Сбой в студии: '+(event.message||'неизвестная ошибка')+'. Перезагрузите страницу — промпт и настройки сохранены.'));
+addEventListener('unhandledrejection',()=>note('Запрос не завершился. Проверьте соединение и повторите действие.'));
 })();
