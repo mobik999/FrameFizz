@@ -4,16 +4,35 @@
 
 ```sh
 npm ci                    # acorn + jsdom (devDependencies)
-npm test                  # 26 тестов: данные, HTTP-матрица, модули, ядро
-npm run test:ui           # jsdom-проба, 8 сценариев интерфейса
+npm test                  # 44 теста: данные, HTTP-матрица, модули, ядро, CLI
+npm run test:ui           # jsdom-проба, 11 сценариев интерфейса
+npm run test:http         # только HTTP-матрица (прокси, лимит частоты, диапазоны)
 npm run scope             # статический анализ: свободные имена только FF
-npm run coverage          # покрытие; core.js держим на 100% строк
+npm run lint:contrast     # контраст 15 пар «текст на фоне» по WCAG AA
+npm run coverage:core     # порог: core.js — 100% строк
+npm run coverage:gate     # порог: весь набор — не меньше 95% строк
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
 Красный тест важнее зелёного: сначала тест, который падает, потом правка.
+
+## Что проверяет CI и чем воспроизвести локально
+
+| Джоба / шаг | Проверяет | Локально |
+|---|---|---|
+| linux · fmt | раскладка rustfmt в обоих крейтах | `cargo fmt --all -- --check` |
+| linux · clippy | предупреждения как ошибки | `cargo clippy --all-targets --locked -- -D warnings` |
+| linux · `cargo test` | HTTP-матрица Rust, запуск сервера, ошибки | `cargo test --locked` |
+| linux · `npm test` | данные, модули, ядро, CLI | `npm test` |
+| linux · контраст | читаемость текста | `npm run lint:contrast` |
+| linux · покрытие | пороги 100% (`core.js`) и 95% (всё) | `npm run coverage:core && npm run coverage:gate` |
+| linux · проба | интерфейс в jsdom | `npm run test:ui` |
+| windows | сборка и `templates` под Windows | — (только CI) |
+| desktop | NSIS-установщик + self-test WebView2 | — (только CI) |
+
+Отчёты линтов и покрытия CI печатает в аннотациях к джобе (`fmt.out`, `clippy.log`, `cov-summary`): по ним видно, что именно править, даже когда лог джобы недоступен.
 
 ## Порядок загрузки скриптов — это важно
 
