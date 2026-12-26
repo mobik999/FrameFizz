@@ -205,7 +205,7 @@
 ### Ф11. Rust-качество
 
 - [x] `unwrap()` в рабочем коде убраны (`HeaderValue::from_static`, `ok_or`, `?`). Остались только в `#[test]`/`#[tokio::test]` — там это норма.
-- [ ] Свой тип ошибок вместо `Box<dyn Error>` — **в бэклоге**: правка компилируется только в CI, отдельного выигрыша в 0.3.0 нет.
+- [x] Свой тип ошибок вместо `Box<dyn Error>` — `enum Error` с вариантами `Io`/`Http`/`Json`/`Addr`/`Number`/`Msg`, конверсии через `From`, человекочитаемый `Display`; проверяется `cargo test` в CI.
 - [x] `valid_job`: лимит 64 символа.
 - [ ] Graceful shutdown (Ctrl+C) — **заблокировано**: нужен feature `signal` у tokio, а `Cargo.lock` без `cargo` в песочнице не обновить; CI собирает с `--locked`.
 - [x] Desktop: `tauri-plugin-single-instance` — **решено не добавлять**: рантайм-зависимости запрещены условием задачи. Второй запуск завершается с понятным текстом в stderr; ограничение записано в README, CHANGELOG и `docs/manual-checklist.md`.

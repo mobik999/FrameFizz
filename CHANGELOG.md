@@ -13,6 +13,8 @@
 
 ### Изменено
 
+- **Свой тип ошибок в Rust.** Вместо `Box<dyn Error>` — `enum Error` (`Io`, `Http`, `Json`, `Addr`, `Number`, `Msg`) с человекочитаемым `Display`: кривой JSON печатается как «Некорректный JSON», сбой сети — как есть, текстовые ошибки CLI — дословно. Два теста проверяют `Display` и `source`.
+
 - **Инлайн-код вынесен.** `index.html` — 3.6 КБ разметки вместо 31.9 КБ: стили переехали в `studio.css`, скрипт — в `studio.js`. Это позволило включить CSP.
 - **Одно глобальное имя.** Было ~120 глобальных переменных (`catalog`, `draft`, `selected`, `$`, `el`, …), стало одно — `FF`. Каждый файл — IIFE, наружу отдаёт только нужное, доступ через аксессоры (`FF.draft`, `FF.setMode`). `timeline.js` и `scene.js` наружу не отдают ничего.
 - **`provider.js` разделён.** Чистое ядро (`core.js`): `normalize`, `estimate`, `defaults`, `matches`, `modelList`, `loadDraft`, `loadMode`, `storedDraft`, `DRAFT_VERSION` — без DOM и сети, покрыто тестами в Node. UI-часть осталась в `provider.js`.
