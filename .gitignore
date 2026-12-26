@@ -11,6 +11,7 @@
 !/README.md
 !/studio.test.js
 !/core.test.js
+!/cli.test.js
 !/reels.js
 !/studio.css
 !/clips/

@@ -97,6 +97,16 @@ test('Модули: FF — известный глобал, неизвестны
   assert.deepEqual(free,[],file+': неизвестные имена '+free.join(' '));
  }
 });
+test('Git: файлы тестов и команд из package.json не выпадают из-под контроля версий',()=>{
+ // .gitignore начинается с «*» и перечисляет исключения: новый файл легко забыть,
+ // и тогда тесты молча не попадают в CI (так чуть не уехал cli.test.js).
+ const {execFileSync}=require('node:child_process');
+ const tracked=new Set(execFileSync('git',['ls-files'],{encoding:'utf8'}).trim().split('\n'));
+ const pkg=JSON.parse(readFileSync('package.json','utf8'));
+ const fromScripts=[...JSON.stringify(pkg.scripts).matchAll(/([\w./-]+\.(?:js|cjs))/g)].map(m=>m[1]);
+ const needed=[...new Set(['studio.test.js','core.test.js','cli.test.js','desktop.test.cjs',...fromScripts])];
+ for(const file of needed) assert.ok(tracked.has(file),file+' не отслеживается git — добавьте !/'+file+' в .gitignore');
+});
 test('Документация: команды в README существуют, ссылки ведут на файлы',()=>{
  const readme=readFileSync('README.md','utf8');
  const pkg=JSON.parse(readFileSync('package.json','utf8'));
